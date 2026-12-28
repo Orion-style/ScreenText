@@ -94,7 +94,10 @@ public sealed class ScreenshotMagnifier : Border
         double width = DesiredSize.Width > 0 ? DesiredSize.Width : 110;
         double height = DesiredSize.Height > 0 ? DesiredSize.Height : 110;
 
-        const double offset = 20;
+        double radius = Math.Min(width, height) / 2.0;
+        const double desiredEdgeGap = 16.0;
+        double sqrt2 = Math.Sqrt(2.0);
+        double offset = Math.Max(-radius * 0.15, (desiredEdgeGap - radius * (sqrt2 - 1.0)) / sqrt2);
 
         double left = cursorDip.X + offset;
         double top = cursorDip.Y + offset;
