@@ -1,7 +1,9 @@
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 
 namespace ZenithApp.Modules.Screenshot;
 
@@ -12,9 +14,11 @@ namespace ZenithApp.Modules.Screenshot;
 public sealed class ScreenshotMagnifier : Border
 {
     private readonly PixelGridElement _pixelGridElement;
+    private readonly TranslateTransform _translateTransform;
 
     private int _zoom;
     private int _gridSize;
+    private double _cachedDiameter;
 
     public event Action<int>? ZoomChanged;
 
@@ -27,7 +31,7 @@ public sealed class ScreenshotMagnifier : Border
             if (_zoom != clamped)
             {
                 _zoom = clamped;
-                _pixelGridElement.UpdateSettings(_gridSize, _zoom);
+                UpdateGridSettings();
                 ZoomChanged?.Invoke(_zoom);
             }
         }
@@ -42,7 +46,7 @@ public sealed class ScreenshotMagnifier : Border
             if (_gridSize != odd)
             {
                 _gridSize = odd;
-                _pixelGridElement.UpdateSettings(_gridSize, _zoom);
+                UpdateGridSettings();
             }
         }
     }
@@ -56,16 +60,19 @@ public sealed class ScreenshotMagnifier : Border
         Background = System.Windows.Media.Brushes.Transparent;
         BorderThickness = new Thickness(0);
         Padding = new Thickness(0);
-        Effect = new DropShadowEffect
-        {
-            BlurRadius = 12,
-            ShadowDepth = 2,
-            Opacity = 0.55,
-            Color = System.Windows.Media.Colors.Black
-        };
+
+        _translateTransform = new TranslateTransform();
+        RenderTransform = _translateTransform;
 
         _pixelGridElement = new PixelGridElement(_gridSize, _zoom);
         Child = _pixelGridElement;
+        _cachedDiameter = _pixelGridElement.Diameter;
+    }
+
+    private void UpdateGridSettings()
+    {
+        _pixelGridElement.UpdateSettings(_gridSize, _zoom);
+        _cachedDiameter = _pixelGridElement.Diameter;
     }
 
     public void AdjustZoom(int delta)
@@ -90,11 +97,10 @@ public sealed class ScreenshotMagnifier : Border
 
     private void UpdatePosition(System.Windows.Point cursorDip, double overlayWidthDip, double overlayHeightDip)
     {
-        Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
-        double width = DesiredSize.Width > 0 ? DesiredSize.Width : 110;
-        double height = DesiredSize.Height > 0 ? DesiredSize.Height : 110;
+        double width = _cachedDiameter > 0 ? _cachedDiameter : 110;
+        double height = width;
 
-        double radius = Math.Min(width, height) / 2.0;
+        double radius = width / 2.0;
         const double desiredEdgeGap = 16.0;
         double sqrt2 = Math.Sqrt(2.0);
         double offset = Math.Max(-radius * 0.15, (desiredEdgeGap - radius * (sqrt2 - 1.0)) / sqrt2);
@@ -115,8 +121,9 @@ public sealed class ScreenshotMagnifier : Border
         left = Math.Max(10, Math.Min(left, overlayWidthDip - width - 10));
         top = Math.Max(10, Math.Min(top, overlayHeightDip - height - 10));
 
-        Canvas.SetLeft(this, left);
-        Canvas.SetTop(this, top);
+        // Перемещаем через RenderTransform, чтобы не запускать перекомпоновку всего Canvas на каждом кадре
+        _translateTransform.X = left;
+        _translateTransform.Y = top;
     }
 
     /// <summary>
@@ -126,20 +133,29 @@ public sealed class ScreenshotMagnifier : Border
     {
         private int _gridSize;
         private int _zoom;
-        private readonly System.Windows.Media.Color[,] _pixels;
+        private WriteableBitmap _pixelBitmap = null!;
+        private byte[] _pixelBuffer = Array.Empty<byte>();
+        private readonly byte[] _rowBuffer = new byte[25 * 4];
+
+        private Geometry _clipGeometry = Geometry.Empty;
+        private Geometry _gridGeometry = Geometry.Empty;
 
         private readonly Pen _gridPen;
         private readonly Pen _centerOuterPen;
         private readonly Pen _centerInnerPen;
         private readonly Pen _crosshairPen;
+        private readonly Pen _outerHaloPen;
         private readonly Pen _outerDarkRingPen;
         private readonly Pen _outerLightRingPen;
+
+        public double Diameter { get; private set; }
 
         public PixelGridElement(int gridSize, int zoom)
         {
             _gridSize = gridSize;
             _zoom = zoom;
-            _pixels = new System.Windows.Media.Color[25, 25];
+
+            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
 
             _gridPen = new Pen(new SolidColorBrush(System.Windows.Media.Color.FromArgb(48, 255, 255, 255)), 0.6);
             _gridPen.Freeze();
@@ -153,6 +169,9 @@ public sealed class ScreenshotMagnifier : Border
             _crosshairPen = new Pen(new SolidColorBrush(System.Windows.Media.Color.FromArgb(145, 255, 60, 60)), 1.0);
             _crosshairPen.Freeze();
 
+            _outerHaloPen = new Pen(new SolidColorBrush(System.Windows.Media.Color.FromArgb(75, 0, 0, 0)), 5.5);
+            _outerHaloPen.Freeze();
+
             _outerDarkRingPen = new Pen(new SolidColorBrush(System.Windows.Media.Color.FromArgb(190, 15, 15, 18)), 3.0);
             _outerDarkRingPen.Freeze();
 
@@ -164,46 +183,103 @@ public sealed class ScreenshotMagnifier : Border
 
         public void UpdateSettings(int gridSize, int zoom)
         {
+            bool sizeChanged = _gridSize != gridSize || _pixelBitmap == null;
             _gridSize = gridSize;
             _zoom = zoom;
             double cellSize = GetCellSize();
-            double diameter = _gridSize * cellSize;
-            Width = diameter;
-            Height = diameter;
+            Diameter = _gridSize * cellSize;
+            Width = Diameter;
+            Height = Diameter;
+
+            if (sizeChanged)
+            {
+                _pixelBitmap = new WriteableBitmap(_gridSize, _gridSize, 96, 96, PixelFormats.Bgra32, null);
+                _pixelBuffer = new byte[_gridSize * _gridSize * 4];
+            }
+
+            RebuildCachedGeometries(cellSize);
             InvalidateMeasure();
             InvalidateVisual();
+        }
+
+        private void RebuildCachedGeometries(double cellSize)
+        {
+            double half = Diameter / 2.0;
+            var clip = new EllipseGeometry(new System.Windows.Point(half, half), half - 1.5, half - 1.5);
+            clip.Freeze();
+            _clipGeometry = clip;
+
+            var grid = new StreamGeometry();
+            using (var ctx = grid.Open())
+            {
+                for (int i = 1; i < _gridSize; i++)
+                {
+                    double pos = i * cellSize;
+                    ctx.BeginFigure(new System.Windows.Point(pos, 0), false, false);
+                    ctx.LineTo(new System.Windows.Point(pos, Diameter), true, false);
+                    ctx.BeginFigure(new System.Windows.Point(0, pos), false, false);
+                    ctx.LineTo(new System.Windows.Point(Diameter, pos), true, false);
+                }
+            }
+            grid.Freeze();
+            _gridGeometry = grid;
         }
 
         private double GetCellSize() => Math.Max(4, _zoom + 2);
 
         public void SampleFromBitmap(System.Drawing.Bitmap bmp, int centerX, int centerY)
         {
-            int radius = _gridSize / 2;
             int maxW = bmp.Width - 1;
             int maxH = bmp.Height - 1;
+            if (maxW < 0 || maxH < 0) return;
 
-            for (int dy = -radius; dy <= radius; dy++)
+            int radius = _gridSize / 2;
+            int minX = Math.Clamp(centerX - radius, 0, maxW);
+            int maxSampleX = Math.Clamp(centerX + radius, 0, maxW);
+            int minY = Math.Clamp(centerY - radius, 0, maxH);
+            int maxSampleY = Math.Clamp(centerY + radius, 0, maxH);
+
+            int sampleW = maxSampleX - minX + 1;
+            int sampleH = maxSampleY - minY + 1;
+
+            var rect = new System.Drawing.Rectangle(minX, minY, sampleW, sampleH);
+            var bmpData = bmp.LockBits(rect, ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
             {
-                int sampleY = Math.Clamp(centerY + dy, 0, maxH);
-                int gridY = dy + radius;
+                int copyBytes = sampleW * 4;
+                int stride = _gridSize * 4;
 
-                for (int dx = -radius; dx <= radius; dx++)
+                for (int dy = -radius; dy <= radius; dy++)
                 {
-                    int sampleX = Math.Clamp(centerX + dx, 0, maxW);
-                    int gridX = dx + radius;
+                    int sampleY = Math.Clamp(centerY + dy, minY, maxSampleY);
+                    IntPtr rowPtr = IntPtr.Add(bmpData.Scan0, (sampleY - minY) * bmpData.Stride);
+                    Marshal.Copy(rowPtr, _rowBuffer, 0, copyBytes);
 
-                    var gdiColor = bmp.GetPixel(sampleX, sampleY);
-                    _pixels[gridX, gridY] = System.Windows.Media.Color.FromRgb(gdiColor.R, gdiColor.G, gdiColor.B);
+                    int dstRowOffset = (dy + radius) * stride;
+                    for (int dx = -radius; dx <= radius; dx++)
+                    {
+                        int sampleX = Math.Clamp(centerX + dx, minX, maxSampleX);
+                        int srcOffset = (sampleX - minX) * 4;
+                        int dstOffset = dstRowOffset + (dx + radius) * 4;
+
+                        _pixelBuffer[dstOffset] = _rowBuffer[srcOffset];
+                        _pixelBuffer[dstOffset + 1] = _rowBuffer[srcOffset + 1];
+                        _pixelBuffer[dstOffset + 2] = _rowBuffer[srcOffset + 2];
+                        _pixelBuffer[dstOffset + 3] = 255;
+                    }
                 }
             }
+            finally
+            {
+                bmp.UnlockBits(bmpData);
+            }
 
-            InvalidateVisual();
+            _pixelBitmap.WritePixels(new Int32Rect(0, 0, _gridSize, _gridSize), _pixelBuffer, _gridSize * 4, 0);
         }
 
         protected override System.Windows.Size MeasureOverride(System.Windows.Size availableSize)
         {
-            double diameter = _gridSize * GetCellSize();
-            return new System.Windows.Size(diameter, diameter);
+            return new System.Windows.Size(Diameter, Diameter);
         }
 
         protected override void OnRender(DrawingContext dc)
@@ -212,27 +288,14 @@ public sealed class ScreenshotMagnifier : Border
 
             double cellSize = GetCellSize();
             int radius = _gridSize / 2;
-            double diameter = _gridSize * cellSize;
-            double half = diameter / 2.0;
+            double half = Diameter / 2.0;
             var center = new System.Windows.Point(half, half);
 
-            // Круглая маска обрезки для сетки пикселей
-            var clipGeometry = new EllipseGeometry(center, half - 1.5, half - 1.5);
-            clipGeometry.Freeze();
-            dc.PushClip(clipGeometry);
+            dc.PushClip(_clipGeometry);
 
-            // 1. Отрисовка пикселей и линий сетки
-            for (int y = 0; y < _gridSize; y++)
-            {
-                for (int x = 0; x < _gridSize; x++)
-                {
-                    var rect = new Rect(x * cellSize, y * cellSize, cellSize, cellSize);
-                    var brush = new SolidColorBrush(_pixels[x, y]);
-                    brush.Freeze();
-                    dc.DrawRectangle(brush, null, rect);
-                    dc.DrawRectangle(null, _gridPen, rect);
-                }
-            }
+            // 1. Быстрая отрисовка увеличенных пикселей и предрасчитанной сетки
+            dc.DrawImage(_pixelBitmap, new Rect(0, 0, Diameter, Diameter));
+            dc.DrawGeometry(null, _gridPen, _gridGeometry);
 
             // 2. Перекрестие к центральному пикселю
             double centerLeft = radius * cellSize;
@@ -241,9 +304,9 @@ public sealed class ScreenshotMagnifier : Border
             double midY = centerTop + cellSize / 2.0;
 
             dc.DrawLine(_crosshairPen, new System.Windows.Point(midX, 0), new System.Windows.Point(midX, centerTop));
-            dc.DrawLine(_crosshairPen, new System.Windows.Point(midX, centerTop + cellSize), new System.Windows.Point(midX, diameter));
+            dc.DrawLine(_crosshairPen, new System.Windows.Point(midX, centerTop + cellSize), new System.Windows.Point(midX, Diameter));
             dc.DrawLine(_crosshairPen, new System.Windows.Point(0, midY), new System.Windows.Point(centerLeft, midY));
-            dc.DrawLine(_crosshairPen, new System.Windows.Point(centerLeft + cellSize, midY), new System.Windows.Point(diameter, midY));
+            dc.DrawLine(_crosshairPen, new System.Windows.Point(centerLeft + cellSize, midY), new System.Windows.Point(Diameter, midY));
 
             // 3. Рамка центрального пикселя
             var centerRect = new Rect(centerLeft, centerTop, cellSize, cellSize);
@@ -252,8 +315,9 @@ public sealed class ScreenshotMagnifier : Border
 
             dc.Pop();
 
-            // 4. Аккуратная круглая окантовка по краю
+            // 4. Аккуратная круглая окантовка по краю (без дорогого DropShadowEffect)
             double ringRadius = Math.Max(1.0, half - 1.5);
+            dc.DrawEllipse(null, _outerHaloPen, center, ringRadius, ringRadius);
             dc.DrawEllipse(null, _outerDarkRingPen, center, ringRadius, ringRadius);
             dc.DrawEllipse(null, _outerLightRingPen, center, ringRadius, ringRadius);
         }
