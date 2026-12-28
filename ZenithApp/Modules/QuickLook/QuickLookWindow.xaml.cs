@@ -22,6 +22,7 @@ public partial class QuickLookWindow : Window
     private CancellationTokenSource? _pdfLoadCts;
     private bool _isMediaUserSeeking;
     private bool _isClosing;
+    private bool _hasAnimatedOpen;
     private double _zoomFactor = 1.0;
     private double _pdfZoomFactor = 1.0;
     private double _lastPdfViewportWidth;
@@ -41,6 +42,7 @@ public partial class QuickLookWindow : Window
         Title = Path.GetFileName(filePath);
         TxtHeaderTitle.Text = Title;
         ImgHeaderIcon.Source = QuickLookIconHelper.GetFileIcon(filePath, 32);
+        Opacity = 0;
 
         Loaded += OnWindowLoaded;
         PreviewKeyDown += OnWindowPreviewKeyDown;
@@ -49,7 +51,6 @@ public partial class QuickLookWindow : Window
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
     {
         ApplyInitialWindowBounds();
-        AnimateWindowOpen();
 
         // Активируем окно и даем ему фокус, чтобы оно захватило активность
         Activate();
@@ -62,6 +63,7 @@ public partial class QuickLookWindow : Window
         }), System.Windows.Threading.DispatcherPriority.Background);
 
         await LoadContentAsync();
+        RevealWindowIfHidden();
     }
 
     private void ApplyInitialWindowBounds()
@@ -78,6 +80,13 @@ public partial class QuickLookWindow : Window
         MaxHeight = bounds.MaxHeight;
 
         WindowPlacementHelper.PositionWindowCentered(this, monitorArea, bounds.Width, bounds.Height);
+    }
+
+    private void RevealWindowIfHidden()
+    {
+        if (_hasAnimatedOpen || _isClosing) return;
+        _hasAnimatedOpen = true;
+        AnimateWindowOpen();
     }
 
     private void AnimateWindowOpen()
@@ -164,6 +173,7 @@ public partial class QuickLookWindow : Window
                 // Fit window size to image aspect ratio nicely
                 AdjustWindowDimensions(bitmap.PixelWidth, bitmap.PixelHeight, extraHeight: 76);
                 UpdateImageDisplaySize();
+                RevealWindowIfHidden();
                 return;
             }
 

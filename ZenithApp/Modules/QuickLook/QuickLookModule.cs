@@ -16,6 +16,7 @@ public sealed class QuickLookModule : BaseFeatureModule
     private readonly ISettingsService _settingsService;
     private IDisposable? _hookSubscription;
     private QuickLookWindow? _activePreviewWindow;
+    private bool _isOpeningPreview;
     private readonly object _previewLock = new();
 
     public QuickLookModule(IAppLogger logger, IKeyboardHookService hookService, ISettingsService settingsService) 
@@ -78,6 +79,11 @@ public sealed class QuickLookModule : BaseFeatureModule
                 }
                 return true; // Подавляем клавишу, чтобы закрытие отработало чисто
             }
+
+            if (_isOpeningPreview)
+            {
+                return true; // Игнорируем автоповтор Пробела, пока окно ещё открывается
+            }
         }
 
         // Если окно НЕ открыто, Esc нас не интересует — отдаем его системе
@@ -105,6 +111,15 @@ public sealed class QuickLookModule : BaseFeatureModule
         }
 
         // 4. Запускаем поиск выделенного файла вне горячего пути хука
+        lock (_previewLock)
+        {
+            if (_isOpeningPreview || _activePreviewWindow != null)
+            {
+                return true;
+            }
+            _isOpeningPreview = true;
+        }
+
         var foregroundHwnd = ExplorerSelectionService.GetForegroundWindow();
 
         Task.Run(() =>
@@ -123,6 +138,13 @@ public sealed class QuickLookModule : BaseFeatureModule
             catch (Exception ex)
             {
                 Logger.LogError($"[QuickLookModule] Ошибка при определении выделенного файла: {ex.Message}", ex);
+            }
+            finally
+            {
+                lock (_previewLock)
+                {
+                    _isOpeningPreview = false;
+                }
             }
         });
 
