@@ -33,6 +33,10 @@ public sealed class SelectionOverlayWindow : Window
     private System.Windows.Point _moveStartCursorDip;
     private System.Drawing.Rectangle _moveStartRectPx;
     private bool _isMagnifierHiddenByUser;
+    private HwndSource? _hwndSource;
+    private int _lastPolledScreenX = int.MinValue;
+    private int _lastPolledScreenY = int.MinValue;
+    private System.Windows.Point _lastMagnifierPointDip = new(double.NaN, double.NaN);
 
     // Масштаб DPI между экранными физическими пикселями и WPF DIPs
     private double _dpiScaleX = 1.0;
@@ -134,6 +138,8 @@ public sealed class SelectionOverlayWindow : Window
         UpdateHintBannerText();
 
         Loaded += OnLoaded;
+        PreviewKeyDown += OnPreviewKeyDown;
+        PreviewKeyUp += OnPreviewKeyUp;
         KeyDown += OnKeyDown;
         MouseDown += OnMouseDown;
         MouseMove += OnMouseMove;
@@ -218,6 +224,86 @@ public sealed class SelectionOverlayWindow : Window
         }
 
         Focus();
+        Activate();
+        UpdateMagnifierAtCurrentMouse();
+
+        if (_magnifier != null)
+        {
+            CompositionTarget.Rendering += OnCompositionTargetRendering;
+        }
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _hwndSource = PresentationSource.FromVisual(this) as HwndSource;
+        _hwndSource?.AddHook(WndProc);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        CompositionTarget.Rendering -= OnCompositionTargetRendering;
+        _hwndSource?.RemoveHook(WndProc);
+        _hwndSource = null;
+        base.OnClosed(e);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_SYSCOMMAND = 0x0112;
+        const int SC_KEYMENU = 0xF100;
+        if (msg == WM_SYSCOMMAND && (wParam.ToInt64() & 0xFFF0) == SC_KEYMENU)
+        {
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.System && e.SystemKey is Key.LeftAlt or Key.RightAlt)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.System && e.SystemKey is Key.LeftAlt or Key.RightAlt)
+        {
+            e.Handled = true;
+        }
+    }
+
+    private void OnCompositionTargetRendering(object? sender, EventArgs e)
+    {
+        if (_magnifier == null || _isMagnifierHiddenByUser || _isMovingSavedRect || !IsVisible)
+        {
+            return;
+        }
+
+        if (!GetCursorPos(out var screenPt))
+        {
+            return;
+        }
+
+        if (screenPt.X == _lastPolledScreenX && screenPt.Y == _lastPolledScreenY)
+        {
+            return;
+        }
+
+        _lastPolledScreenX = screenPt.X;
+        _lastPolledScreenY = screenPt.Y;
+
+        try
+        {
+            var dipPt = _canvas.PointFromScreen(new System.Windows.Point(screenPt.X, screenPt.Y));
+            UpdateMagnifierAtPoint(dipPt);
+        }
+        catch (InvalidOperationException)
+        {
+            // Игнорируем, если окно ещё не привязано к PresentationSource или уже закрывается
+        }
     }
 
     private void UpdateSavedRectVisuals()
@@ -337,13 +423,48 @@ public sealed class SelectionOverlayWindow : Window
     {
         if (_magnifier == null || _isMagnifierHiddenByUser || _isMovingSavedRect) return;
 
-        var currentPoint = Mouse.GetPosition(_canvas);
+        System.Windows.Point currentPoint;
+        if (GetCursorPos(out var screenPt))
+        {
+            _lastPolledScreenX = screenPt.X;
+            _lastPolledScreenY = screenPt.Y;
+            try
+            {
+                currentPoint = _canvas.PointFromScreen(new System.Windows.Point(screenPt.X, screenPt.Y));
+            }
+            catch (InvalidOperationException)
+            {
+                currentPoint = Mouse.GetPosition(_canvas);
+            }
+        }
+        else
+        {
+            currentPoint = Mouse.GetPosition(_canvas);
+        }
+
+        UpdateMagnifierAtPoint(currentPoint, forceUpdate: true);
+    }
+
+    private void UpdateMagnifierAtPoint(System.Windows.Point currentPoint, bool forceUpdate = false)
+    {
+        if (_magnifier == null || _isMagnifierHiddenByUser || _isMovingSavedRect) return;
+
         if (!_isSelecting && IsPointInsideSavedRect(currentPoint))
         {
             _magnifier.Visibility = Visibility.Collapsed;
+            _lastMagnifierPointDip = new System.Windows.Point(double.NaN, double.NaN);
             return;
         }
 
+        if (!forceUpdate &&
+            _magnifier.Visibility == Visibility.Visible &&
+            Math.Abs(currentPoint.X - _lastMagnifierPointDip.X) < 0.1 &&
+            Math.Abs(currentPoint.Y - _lastMagnifierPointDip.Y) < 0.1)
+        {
+            return;
+        }
+
+        _lastMagnifierPointDip = currentPoint;
         int pxX = (int)Math.Round(currentPoint.X * _dpiScaleX);
         int pxY = (int)Math.Round(currentPoint.Y * _dpiScaleY);
         if (_magnifier.Visibility != Visibility.Visible)
@@ -441,14 +562,7 @@ public sealed class SelectionOverlayWindow : Window
             _selectionRect.Height = h;
             UpdateDimCutout(new Rect(x, y, w, h));
 
-            if (_magnifier != null && !_isMagnifierHiddenByUser)
-            {
-                if (_magnifier.Visibility != Visibility.Visible)
-                {
-                    _magnifier.Visibility = Visibility.Visible;
-                }
-                _magnifier.Update(_screenCapture, pxX, pxY, currentPoint, Width, Height);
-            }
+            UpdateMagnifierAtPoint(currentPoint);
             return;
         }
 
@@ -459,19 +573,13 @@ public sealed class SelectionOverlayWindow : Window
             if (_magnifier != null)
             {
                 _magnifier.Visibility = Visibility.Collapsed;
+                _lastMagnifierPointDip = new System.Windows.Point(double.NaN, double.NaN);
             }
             return;
         }
 
         Cursor = Cursors.Cross;
-        if (_magnifier != null && !_isMagnifierHiddenByUser)
-        {
-            if (_magnifier.Visibility != Visibility.Visible)
-            {
-                _magnifier.Visibility = Visibility.Visible;
-            }
-            _magnifier.Update(_screenCapture, pxX, pxY, currentPoint, Width, Height);
-        }
+        UpdateMagnifierAtPoint(currentPoint);
     }
 
     private void OnMouseUp(object sender, MouseButtonEventArgs e)
@@ -578,4 +686,14 @@ public sealed class SelectionOverlayWindow : Window
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr hObject);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out NativePoint lpPoint);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
 }
