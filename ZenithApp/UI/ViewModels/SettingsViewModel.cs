@@ -17,7 +17,6 @@ using ZenithApp.Modules.QuickLook;
 using ZenithApp.Modules.Screenshot;
 using ZenithApp.Modules.SmartLinks;
 using ZenithApp.Modules.SnapZones;
-using ZenithApp.Modules.StartupManager;
 using ZenithApp.Modules.StickyNotes;
 using ZenithApp.UI.Common;
 
@@ -35,8 +34,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     private readonly QuickLookModule? _quickLookModule;
     private readonly SnapZonesModule? _snapZonesModule;
     private readonly ZenithApp.Modules.RadialSwitcher.RadialSwitcherModule? _radialSwitcherModule;
-    private readonly StartupManagerModule? _startupManagerModule;
-    private readonly IStartupItemsService? _startupItemsService;
     private readonly NextSessionModule? _nextSessionModule;
     private readonly StickyNotesModule? _stickyNotesModule;
     private readonly DynamicIslandModule? _dynamicIslandModule;
@@ -56,8 +53,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         QuickLookModule? quickLookModule = null,
         SnapZonesModule? snapZonesModule = null,
         ZenithApp.Modules.RadialSwitcher.RadialSwitcherModule? radialSwitcherModule = null,
-        StartupManagerModule? startupManagerModule = null,
-        IStartupItemsService? startupItemsService = null,
         IElevationService? elevationService = null,
         NextSessionModule? nextSessionModule = null,
         StickyNotesModule? stickyNotesModule = null,
@@ -73,8 +68,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         _quickLookModule = quickLookModule;
         _snapZonesModule = snapZonesModule;
         _radialSwitcherModule = radialSwitcherModule;
-        _startupManagerModule = startupManagerModule;
-        _startupItemsService = startupItemsService;
         _nextSessionModule = nextSessionModule;
         _stickyNotesModule = stickyNotesModule;
         _dynamicIslandModule = dynamicIslandModule;
@@ -124,11 +117,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
             RadialSwitcherSettings = new ZenithApp.Modules.RadialSwitcher.RadialSwitcherSettingsViewModel(_radialSwitcherModule, _settingsService);
         }
 
-        if (_startupManagerModule != null && _startupItemsService != null)
-        {
-            StartupManagerSettings = new StartupManagerViewModel(_startupManagerModule, _startupItemsService);
-        }
-
         if (_nextSessionModule != null)
         {
             NextSessionSettings = new NextSessionSettingsViewModel(_nextSessionModule, _settingsService);
@@ -154,7 +142,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     public QuickLookSettingsViewModel? QuickLookSettings { get; }
     public SnapZonesSettingsViewModel? SnapZonesSettings { get; }
     public ZenithApp.Modules.RadialSwitcher.RadialSwitcherSettingsViewModel? RadialSwitcherSettings { get; }
-    public StartupManagerViewModel? StartupManagerSettings { get; }
     public NextSessionSettingsViewModel? NextSessionSettings { get; }
     public StickyNotesSettingsViewModel? StickyNotesSettings { get; }
     public DynamicIslandSettingsViewModel? DynamicIslandSettings { get; }
@@ -206,7 +193,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
                 _autoLaunchService.SetAutoLaunch(value);
                 _settingsService.Current.StartWithWindows = value;
                 _settingsService.Save();
-                SyncStartupManagerItem(value);
             }
         }
     }
@@ -217,22 +203,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         {
             _startWithWindows = enabled;
             OnPropertyChanged(nameof(StartWithWindows));
-            SyncStartupManagerItem(enabled);
-        }
-    }
-
-    private void SyncStartupManagerItem(bool enabled)
-    {
-        if (StartupManagerSettings == null) return;
-
-        var zenithItem = StartupManagerSettings.Items.FirstOrDefault(i =>
-            string.Equals(i.Name, "ZenithApp", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(i.Name, "ZenithUtility", StringComparison.OrdinalIgnoreCase) ||
-            (!string.IsNullOrEmpty(i.FilePath) && i.FilePath.EndsWith("ZenithApp.exe", StringComparison.OrdinalIgnoreCase)));
-
-        if (zenithItem != null && zenithItem.IsEnabled != enabled)
-        {
-            zenithItem.IsEnabled = enabled;
         }
     }
 

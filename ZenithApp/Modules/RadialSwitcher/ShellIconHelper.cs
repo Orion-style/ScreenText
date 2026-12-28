@@ -8,9 +8,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace ZenithApp.Modules.StartupManager;
+namespace ZenithApp.Modules.RadialSwitcher;
 
-public static class StartupIconService
+internal static class ShellIconHelper
 {
     private static readonly ConcurrentDictionary<string, ImageSource?> _cache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -60,50 +60,28 @@ public static class StartupIconService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(nint hIcon);
 
-    public static ImageSource? GetIcon(string? filePath, string? command)
+    public static ImageSource? GetIcon(string? filePath)
     {
-        var targetPath = ResolvePath(filePath, command);
-        if (string.IsNullOrWhiteSpace(targetPath)) return null;
+        if (string.IsNullOrWhiteSpace(filePath)) return null;
 
-        if (_cache.TryGetValue(targetPath, out var cached))
+        if (_cache.TryGetValue(filePath, out var cached))
         {
             return cached;
         }
 
-        var icon = ExtractIcon(targetPath);
-        _cache[targetPath] = icon;
+        var icon = ExtractIcon(filePath);
+        _cache[filePath] = icon;
         return icon;
-    }
-
-    private static string? ResolvePath(string? filePath, string? command)
-    {
-        if (!string.IsNullOrWhiteSpace(filePath) && (File.Exists(filePath) || Directory.Exists(filePath)))
-        {
-            return filePath;
-        }
-
-        if (!string.IsNullOrWhiteSpace(command))
-        {
-            var extracted = StartupItemsService.ExtractExecutablePath(command);
-            if (!string.IsNullOrWhiteSpace(extracted) && File.Exists(extracted))
-            {
-                return extracted;
-            }
-        }
-
-        return filePath;
     }
 
     private static ImageSource? ExtractIcon(string path)
     {
-        // 1. Системный список иконок Shell без наложения стрелки ярлыка (.lnk)
         var cleanShellIcon = TryExtractCleanShellIcon(path);
         if (cleanShellIcon != null)
         {
             return cleanShellIcon;
         }
 
-        // 2. Попытка через System.Drawing.Icon.ExtractAssociatedIcon (резервный вариант для .exe и .lnk)
         try
         {
             if (File.Exists(path))
@@ -122,7 +100,6 @@ public static class StartupIconService
         }
         catch { }
 
-        // 3. Попытка через Shell32 SHGetFileInfo
         try
         {
             var shinfo = new SHFILEINFO();
@@ -193,10 +170,7 @@ public static class StartupIconService
                 }
             }
         }
-        catch
-        {
-            // При ошибке переходим к резервным способам извлечения иконки
-        }
+        catch { }
 
         return null;
     }

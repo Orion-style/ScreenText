@@ -484,7 +484,7 @@ public static class WindowListService
 
         try
         {
-            var icon = StartupManager.StartupIconService.GetIcon(path, null);
+            var icon = ShellIconHelper.GetIcon(path);
             if (icon != null)
             {
                 _iconCache[path] = icon;

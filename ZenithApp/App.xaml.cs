@@ -13,7 +13,6 @@ using ZenithApp.Modules.QuickLook;
 using ZenithApp.Modules.Screenshot;
 using ZenithApp.Modules.SmartLinks;
 using ZenithApp.Modules.SnapZones;
-using ZenithApp.Modules.StartupManager;
 using ZenithApp.Modules.StickyNotes;
 using ZenithApp.UI.Tray;
 using ZenithApp.UI.ViewModels;
@@ -154,9 +153,6 @@ public partial class App : Application
         services.AddSingleton<IFeatureModule>(sp => sp.GetRequiredService<SnapZonesModule>());
         services.AddSingleton<ZenithApp.Modules.RadialSwitcher.RadialSwitcherModule>();
         services.AddSingleton<IFeatureModule>(sp => sp.GetRequiredService<ZenithApp.Modules.RadialSwitcher.RadialSwitcherModule>());
-        services.AddSingleton<IStartupItemsService, StartupItemsService>();
-        services.AddSingleton<StartupManagerModule>();
-        services.AddSingleton<IFeatureModule>(sp => sp.GetRequiredService<StartupManagerModule>());
         services.AddSingleton<DynamicIslandModule>();
         services.AddSingleton<IFeatureModule>(sp => sp.GetRequiredService<DynamicIslandModule>());
         services.AddSingleton<INextSessionCountdownPresenter>(sp => sp.GetRequiredService<DynamicIslandModule>());

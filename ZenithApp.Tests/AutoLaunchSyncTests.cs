@@ -5,7 +5,6 @@ using ZenithApp.Core.Logging;
 using ZenithApp.Core.Modules;
 using ZenithApp.Core.Settings;
 using ZenithApp.Core.Startup;
-using ZenithApp.Modules.StartupManager;
 using ZenithApp.UI.ViewModels;
 
 namespace ZenithApp.Tests;
@@ -38,66 +37,6 @@ public class MockAutoLaunchService : IAutoLaunchService
 
 public class AutoLaunchSyncTests
 {
-    [Fact]
-    public void StartupItemsService_EnablingZenithApp_SynchronizesWithAutoLaunchAndSettings()
-    {
-        var logger = new TestLogger();
-        var autoLaunch = new MockAutoLaunchService(initial: false);
-        var settingsService = new TestSettingsService();
-        settingsService.Current.StartWithWindows = false;
-
-        var startupService = new StartupItemsService(logger, autoLaunch, settingsService);
-
-        var entry = new StartupEntry
-        {
-            Id = "CurrentUserRegistry:ZenithApp",
-            Name = "ZenithApp",
-            Command = "\"C:\\Programs\\ZenithApp\\ZenithApp.exe\" --minimized",
-            Location = StartupEntryLocation.CurrentUserRegistry,
-            FilePath = "C:\\Programs\\ZenithApp\\ZenithApp.exe",
-            IsEnabled = false,
-            IsConfiguredInStartup = true
-        };
-
-        var result = startupService.SetStartupEntryEnabled(entry, true);
-
-        Assert.True(result);
-        Assert.True(entry.IsEnabled);
-        Assert.True(autoLaunch.IsAutoLaunchEnabled());
-        Assert.True(settingsService.Current.StartWithWindows);
-        Assert.True(settingsService.Saved);
-    }
-
-    [Fact]
-    public void StartupItemsService_DisablingZenithApp_SynchronizesWithAutoLaunchAndSettings()
-    {
-        var logger = new TestLogger();
-        var autoLaunch = new MockAutoLaunchService(initial: true);
-        var settingsService = new TestSettingsService();
-        settingsService.Current.StartWithWindows = true;
-
-        var startupService = new StartupItemsService(logger, autoLaunch, settingsService);
-
-        var entry = new StartupEntry
-        {
-            Id = "CurrentUserRegistry:ZenithApp",
-            Name = "ZenithApp",
-            Command = "\"C:\\Programs\\ZenithApp\\ZenithApp.exe\" --minimized",
-            Location = StartupEntryLocation.CurrentUserRegistry,
-            FilePath = "C:\\Programs\\ZenithApp\\ZenithApp.exe",
-            IsEnabled = true,
-            IsConfiguredInStartup = true
-        };
-
-        var result = startupService.SetStartupEntryEnabled(entry, false);
-
-        Assert.True(result);
-        Assert.False(entry.IsEnabled);
-        Assert.False(autoLaunch.IsAutoLaunchEnabled());
-        Assert.False(settingsService.Current.StartWithWindows);
-        Assert.True(settingsService.Saved);
-    }
-
     [Fact]
     public void SettingsViewModel_InitializesFromRealAutoLaunchState_WhenSettingsJsonIsStale()
     {

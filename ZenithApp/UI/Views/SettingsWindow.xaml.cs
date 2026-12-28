@@ -92,11 +92,6 @@ public partial class SettingsWindow : FluentWindow
             {
                 SnapZonesConfigContainer.Visibility = Visibility.Visible;
             }
-            else if (moduleVm.Id == ZenithApp.Modules.StartupManager.StartupManagerModule.ModuleId)
-            {
-                _viewModel.StartupManagerSettings?.Refresh();
-                StartupManagerConfigContainer.Visibility = Visibility.Visible;
-            }
             else if (moduleVm.Id == ZenithApp.Modules.NextSession.NextSessionModule.ModuleId)
             {
                 _ = _viewModel.NextSessionSettings?.RefreshRunningAppsAsync();
@@ -127,7 +122,6 @@ public partial class SettingsWindow : FluentWindow
         QuickLookConfigContainer.Visibility = Visibility.Collapsed;
         SnapZonesConfigContainer.Visibility = Visibility.Collapsed;
         RadialSwitcherConfigContainer.Visibility = Visibility.Collapsed;
-        StartupManagerConfigContainer.Visibility = Visibility.Collapsed;
         NextSessionConfigContainer.Visibility = Visibility.Collapsed;
         StickyNotesConfigContainer.Visibility = Visibility.Collapsed;
         DynamicIslandConfigContainer.Visibility = Visibility.Collapsed;
