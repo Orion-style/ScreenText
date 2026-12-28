@@ -6,6 +6,7 @@ public enum QuickLookContentType
 {
     Image,
     Pdf,
+    Document,
     Video,
     Audio,
     Text,
@@ -25,6 +26,11 @@ public static class ContentDetector
     private static readonly HashSet<string> PdfExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".pdf"
+    };
+
+    private static readonly HashSet<string> DocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".docx"
     };
 
     private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -73,6 +79,11 @@ public static class ContentDetector
         if (settings.EnablePdf && PdfExtensions.Contains(ext))
         {
             return QuickLookContentType.Pdf;
+        }
+
+        if (settings.EnableDocuments && DocumentExtensions.Contains(ext))
+        {
+            return QuickLookContentType.Document;
         }
 
         if (settings.EnableMedia && VideoExtensions.Contains(ext))

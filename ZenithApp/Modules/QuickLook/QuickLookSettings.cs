@@ -12,4 +12,5 @@ public sealed class QuickLookSettings
     public bool EnableMedia { get; set; } = true; // Video & Audio
     public bool EnableText { get; set; } = true;
     public bool EnableArchives { get; set; } = true;
+    public bool EnableDocuments { get; set; } = true;
 }

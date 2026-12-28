@@ -217,7 +217,41 @@
                     </Border>
                 </Grid>
 
-                <!-- 6. Карточка файла (Generic Card / Не удалось открыть) -->
+                <!-- 6. Просмотр документов (DOCX) -->
+                <Grid x:Name="DocumentViewer" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="#F3F4F6" Padding="16,12">
+                        <Border Background="White"
+                                CornerRadius="6"
+                                BorderBrush="#E5E7EB"
+                                BorderThickness="1"
+                                MaxWidth="860"
+                                HorizontalAlignment="Stretch">
+                            <FlowDocumentScrollViewer x:Name="DocxViewer"
+                                                      IsToolBarVisible="False"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      HorizontalScrollBarVisibility="Disabled"
+                                                      Background="White" />
+                        </Border>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="12,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtDocxFooterStats" Grid.Column="0" FontSize="12" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Column="1" FontSize="12" HorizontalAlignment="Right" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Ctrl + Колёсико — масштаб" />
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- 7. Карточка файла (Generic Card / Не удалось открыть) -->
                 <Grid x:Name="GenericCardViewer" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="32">
                     <StackPanel HorizontalAlignment="Center" MaxWidth="520">
                         <Image x:Name="ImgGenericIcon" Width="96" Height="96" Margin="0,0,0,16" HorizontalAlignment="Center" />

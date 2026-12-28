@@ -110,6 +110,9 @@ public partial class QuickLookWindow : Window
                 case QuickLookContentType.Pdf:
                     await LoadPdfPreviewAsync();
                     break;
+                case QuickLookContentType.Document:
+                    await LoadDocumentPreviewAsync();
+                    break;
                 case QuickLookContentType.Video:
                     LoadMediaPreview(isVideo: true);
                     break;
@@ -778,6 +781,7 @@ public partial class QuickLookWindow : Window
 
             ImgPreview.Source = null;
             PdfPagesPanel.Children.Clear();
+            DocxViewer.Document = null;
             ImgGenericIcon.Source = null;
             ImgHeaderIcon.Source = null;
             ImgAudioCover.Source = null;
@@ -797,6 +801,33 @@ public partial class QuickLookWindow : Window
             Close();
             // Free working set
             GC.Collect();
+        }
+    }
+
+    private async Task LoadDocumentPreviewAsync()
+    {
+        try
+        {
+            var parsed = await Task.Run(() => DocxFlowDocumentRenderer.ParseArchive(_filePath));
+            if (_isClosing) return;
+
+            var result = DocxFlowDocumentRenderer.BuildFlowDocument(parsed);
+            DocxViewer.Document = result.Document;
+            DocumentViewer.Visibility = Visibility.Visible;
+
+            var parts = new List<string>
+            {
+                $"Слов: {result.WordCount}",
+                $"Абзацев: {result.ParagraphCount}"
+            };
+            if (result.TableCount > 0) parts.Add($"Таблиц: {result.TableCount}");
+            if (result.ImageCount > 0) parts.Add($"Изображений: {result.ImageCount}");
+            TxtDocxFooterStats.Text = string.Join("  •  ", parts);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError($"[QuickLook] Ошибка предпросмотра DOCX '{_filePath}': {ex.Message}", ex);
+            ShowGenericCard(isFailure: true);
         }
     }
 

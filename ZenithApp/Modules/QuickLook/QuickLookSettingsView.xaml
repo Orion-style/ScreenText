@@ -103,13 +103,22 @@
                     <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding EnableMedia, Mode=TwoWay}" />
                 </Grid>
 
-                <Grid>
+                <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Текст и исходный код (TXT, MD, JSON, CS, PY, JS, HTML и др.)" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
                     <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding EnableText, Mode=TwoWay}" />
+                </Grid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Документы Word (DOCX)" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
+                    <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding EnableDocuments, Mode=TwoWay}" />
                 </Grid>
             </StackPanel>
         </ui:Card>

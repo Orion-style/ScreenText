@@ -121,6 +121,20 @@ public sealed class QuickLookSettingsViewModel : ViewModelBase
         }
     }
 
+    public bool EnableDocuments
+    {
+        get => Settings.EnableDocuments;
+        set
+        {
+            if (Settings.EnableDocuments != value)
+            {
+                Settings.EnableDocuments = value;
+                OnPropertyChanged();
+                Save();
+            }
+        }
+    }
+
     private void Save()
     {
         _settingsService.Save();

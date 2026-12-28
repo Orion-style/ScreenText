@@ -24,7 +24,8 @@ public class QuickLookModuleTests
         Assert.Equal(QuickLookContentType.Audio, ContentDetector.DetectContentType("track.mp3", settings));
         Assert.Equal(QuickLookContentType.Text, ContentDetector.DetectContentType("program.cs", settings));
         Assert.Equal(QuickLookContentType.Archive, ContentDetector.DetectContentType("archive.zip", settings));
-        Assert.Equal(QuickLookContentType.GenericCard, ContentDetector.DetectContentType("document.docx", settings));
+        Assert.Equal(QuickLookContentType.Document, ContentDetector.DetectContentType("document.docx", settings));
+        Assert.Equal(QuickLookContentType.GenericCard, ContentDetector.DetectContentType("unknown.xyz", settings));
     }
 
     [Fact]
@@ -206,5 +207,71 @@ public class QuickLookModuleTests
         var scaledBounds = QuickLookLayoutHelper.ComputePdfWindowBounds(1280, 680, maxWindowScreenPercent: 80);
         Assert.True(scaledBounds.Width >= 1200);
         Assert.True(scaledBounds.Height >= 635);
+    }
+
+    [Fact]
+    public void ContentDetector_DocxExtension_RespectsEnableDocumentsSetting()
+    {
+        var enabledSettings = new QuickLookSettings { EnableDocuments = true };
+        Assert.Equal(QuickLookContentType.Document, ContentDetector.DetectContentType("report.docx", enabledSettings));
+
+        var disabledSettings = new QuickLookSettings { EnableDocuments = false };
+        Assert.Equal(QuickLookContentType.GenericCard, ContentDetector.DetectContentType("report.docx", disabledSettings));
+    }
+
+    [Fact]
+    public void DocxFlowDocumentRenderer_ParsesFormattedDocumentAndTable()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"zenith_docx_test_{Guid.NewGuid():N}.docx");
+        try
+        {
+            using (var zip = System.IO.Compression.ZipFile.Open(tempPath, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                var docEntry = zip.CreateEntry("word/document.xml");
+                using var writer = new StreamWriter(docEntry.Open());
+                writer.Write("""
+                    <?xml version="1.0" encoding="utf-8"?>
+                    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                      <w:body>
+                        <w:p>
+                          <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+                          <w:r><w:t>Заголовок документа</w:t></w:r>
+                        </w:p>
+                        <w:p>
+                          <w:r><w:rPr><w:b/></w:rPr><w:t>Жирный</w:t></w:r>
+                          <w:r><w:t> текст</w:t></w:r>
+                        </w:p>
+                        <w:tbl>
+                          <w:tr>
+                            <w:tc><w:p><w:r><w:t>Ячейка 1</w:t></w:r></w:p></w:tc>
+                            <w:tc><w:p><w:r><w:t>Ячейка 2</w:t></w:r></w:p></w:tc>
+                          </w:tr>
+                        </w:tbl>
+                      </w:body>
+                    </w:document>
+                    """);
+            }
+
+            var parsed = DocxFlowDocumentRenderer.ParseArchive(tempPath);
+            DocxPreviewResult? result = null;
+
+            var thread = new Thread(() =>
+            {
+                result = DocxFlowDocumentRenderer.BuildFlowDocument(parsed);
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+
+            Assert.NotNull(result);
+            Assert.Equal(2, result!.ParagraphCount);
+            Assert.Equal(1, result.TableCount);
+            Assert.True(result.WordCount >= 6);
+            Assert.Equal(3, result.Document.Blocks.Count);
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
     }
 }
