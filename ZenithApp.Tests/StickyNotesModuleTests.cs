@@ -205,4 +205,41 @@ public class StickyNotesModuleTests : IDisposable
 
         await module.DisableAsync();
     }
+
+    [Fact]
+    public void StickyNoteWindow_InitializesWithoutNullReferenceOnOpacitySlider()
+    {
+        Exception? caught = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var item = new StickyNoteItem
+                {
+                    Id = Guid.NewGuid(),
+                    Content = "Тест стикера",
+                    Opacity = 0.92,
+                    FontSize = 14
+                };
+
+                var window = new StickyNoteWindow(
+                    item,
+                    _ => { },
+                    _ => { },
+                    _ => { });
+
+                Assert.Equal(item.Id, window.NoteId);
+                window.CloseCleanly();
+            }
+            catch (Exception ex)
+            {
+                caught = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(caught);
+    }
 }

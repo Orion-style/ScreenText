@@ -26,11 +26,20 @@ public partial class StickyNoteWindow : Window
         Action<Guid> onDeleteRequested,
         Action<Guid> onHideRequested)
     {
-        InitializeComponent();
         _item = item;
         _onChanged = onChanged;
         _onDeleteRequested = onDeleteRequested;
         _onHideRequested = onHideRequested;
+
+        _isApplyingModel = true;
+        try
+        {
+            InitializeComponent();
+        }
+        finally
+        {
+            _isApplyingModel = false;
+        }
 
         BuildColorSwatches();
         ApplyModelToUi();
@@ -600,7 +609,7 @@ public partial class StickyNoteWindow : Window
 
     private void OnOpacitySliderValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (_isApplyingModel) return;
+        if (_isApplyingModel || !IsInitialized) return;
 
         _item.Opacity = Math.Clamp(Math.Round(e.NewValue) / 100.0, 0.35, 1.0);
         _item.UpdatedAtUtc = DateTimeOffset.UtcNow;
