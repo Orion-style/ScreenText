@@ -19,7 +19,7 @@ public sealed class SmartLinksModule : BaseFeatureModule, ITextRecognizedHandler
     }
 
     public override string Id => ModuleId;
-    public override string Name => "Умные подсказки для ссылок и QR";
+    public override string Name => "Умное выделение";
     public override string Description => "Автоматическое открытие ссылок, декодирование QR-кодов и умные действия (поиск, перевод, переход) для распознанного текста.";
 
     protected override Task OnEnableAsync()
