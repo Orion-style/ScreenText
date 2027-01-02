@@ -5,6 +5,7 @@ using ZenithApp.Core.Input;
 using ZenithApp.Core.Logging;
 using ZenithApp.Core.Modules;
 using ZenithApp.Core.Settings;
+using ZenithApp.Modules.Screenshot;
 
 namespace ZenithApp.Modules.KeyRemap;
 
@@ -421,7 +422,11 @@ public sealed class KeyRemapModule : BaseFeatureModule
                 {
                     customHandler(info, layoutChanged);
                 }
-                else
+                else if (!NotificationToast.TryShowViaInterceptor(
+                    $"{info.ShortCode} — {info.DisplayName}",
+                    "Язык ввода",
+                    ToastNotificationType.Info,
+                    2))
                 {
                     LanguageSwitchOsdWindow.ShowOrUpdate(info, layoutChanged);
                 }

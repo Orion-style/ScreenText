@@ -9,6 +9,7 @@ using ZenithApp.Core.Hotkeys;
 using ZenithApp.Core.Logging;
 using ZenithApp.Core.Modules;
 using ZenithApp.Core.Settings;
+using ZenithApp.Modules.Screenshot;
 
 namespace ZenithApp.Modules.SnapZones;
 
@@ -109,28 +110,21 @@ public sealed class SnapZonesModule : BaseFeatureModule
             {
                 // Снимаем закрепление (Unpin)
                 WindowPinService.SetWindowTopmost(fgHwnd, false);
-                existingOverlay.Close();
+                existingOverlay?.Close();
                 _pinnedOverlays.Remove(fgHwnd);
                 PlaySound(false);
+                NotificationToast.Show("Закрепление окна снято", "Закрепление окон", ToastNotificationType.Info, 2);
                 Logger.LogInfo($"[SnapZonesModule] Снято закрепление с окна HWND={fgHwnd}.");
             }
             else
             {
-                // Закрепляем поверх остальных (Pin)
+                // Закрепляем поверх остальных (Pin) без цветной рамки
                 bool pinned = WindowPinService.SetWindowTopmost(fgHwnd, true);
                 if (pinned)
                 {
-                    if (Settings.ShowBorder)
-                    {
-                        var color = (Color)ColorConverter.ConvertFromString(Settings.BorderColorHex);
-                        var brush = new SolidColorBrush(color);
-                        brush.Freeze();
-
-                        var overlay = new PinnedWindowBorderOverlay(fgHwnd, Settings.BorderThickness, brush);
-                        overlay.Show();
-                        _pinnedOverlays[fgHwnd] = overlay;
-                    }
+                    _pinnedOverlays[fgHwnd] = null!;
                     PlaySound(true);
+                    NotificationToast.Show("Окно закреплено поверх остальных", "Закрепление окон", ToastNotificationType.Success, 3);
                     Logger.LogInfo($"[SnapZonesModule] Окно HWND={fgHwnd} успешно закреплено поверх всех остальных.");
                 }
             }
@@ -179,7 +173,7 @@ public sealed class SnapZonesModule : BaseFeatureModule
                     {
                         if (_pinnedOverlays.Remove(hWnd, out var ov))
                         {
-                            ov.Close();
+                            ov?.Close();
                         }
                     }
                 }));
@@ -190,7 +184,7 @@ public sealed class SnapZonesModule : BaseFeatureModule
                 {
                     lock (_lock)
                     {
-                        if (_pinnedOverlays.TryGetValue(hWnd, out var ov))
+                        if (_pinnedOverlays.TryGetValue(hWnd, out var ov) && ov != null)
                         {
                             ov.UpdatePosition();
                         }
@@ -218,7 +212,7 @@ public sealed class SnapZonesModule : BaseFeatureModule
             foreach (var kvp in _pinnedOverlays)
             {
                 WindowPinService.SetWindowTopmost(kvp.Key, false);
-                kvp.Value.Close();
+                kvp.Value?.Close();
             }
             _pinnedOverlays.Clear();
         }

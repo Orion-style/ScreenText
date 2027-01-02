@@ -35,9 +35,9 @@ public static class NotificationToast
         }
     }
 
-    public static void Show(string message, string? title = null, ToastNotificationType type = ToastNotificationType.Success, int durationSeconds = 3)
+    public static bool TryShowViaInterceptor(string message, string? title = null, ToastNotificationType type = ToastNotificationType.Info, int durationSeconds = 3)
     {
-        if (string.IsNullOrWhiteSpace(message)) return;
+        if (string.IsNullOrWhiteSpace(message)) return false;
 
         NotificationToastInterceptor? interceptor;
         lock (_interceptorLock)
@@ -45,19 +45,28 @@ public static class NotificationToast
             interceptor = _interceptor;
         }
 
-        if (interceptor != null)
+        if (interceptor == null)
         {
-            try
-            {
-                if (interceptor(message, title, type, durationSeconds))
-                {
-                    return;
-                }
-            }
-            catch
-            {
-                // Fallback to standard toast notification if interceptor fails
-            }
+            return false;
+        }
+
+        try
+        {
+            return interceptor(message, title, type, durationSeconds);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static void Show(string message, string? title = null, ToastNotificationType type = ToastNotificationType.Success, int durationSeconds = 3)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+
+        if (TryShowViaInterceptor(message, title, type, durationSeconds))
+        {
+            return;
         }
 
         // 1. Попытка отправить нативный тост Windows (попадает в системный трей / Центр уведомлений)

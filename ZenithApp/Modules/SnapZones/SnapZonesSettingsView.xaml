@@ -26,48 +26,16 @@
             </Grid>
         </ui:Card>
 
-        <!-- Визуальная рамка-индикатор -->
+        <!-- Звуковой сигнал -->
         <ui:Card Padding="16" Margin="0,0,0,12">
-            <StackPanel>
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Text="Цветная рамка вокруг закреплённого окна" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
-                        <TextBlock Text="Отображает контрастный контур, чтобы визуально отличать закреплённое окно" 
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" 
-                                   Margin="0,4,0,0" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <ui:ToggleSwitch Grid.Column="1" 
-                                     IsChecked="{Binding ShowBorder, Mode=TwoWay}" 
-                                     VerticalAlignment="Center" />
-                </Grid>
-
-                <!-- Толщина рамки -->
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Толщина рамки" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Slider Minimum="1" Maximum="10" Value="{Binding BorderThickness, Mode=TwoWay}" Width="120" Margin="0,0,10,0" TickFrequency="1" IsSnapToTickEnabled="True" />
-                        <TextBlock Text="{Binding BorderThicknessText}" MinWidth="52" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Grid>
-
-                <!-- Звуковой сигнал -->
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Звуковое подтверждение при закреплении" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
-                    <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding PlayNotificationSound, Mode=TwoWay}" VerticalAlignment="Center" />
-                </Grid>
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Звуковое подтверждение при закреплении" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
+                <ui:ToggleSwitch Grid.Column="1" IsChecked="{Binding PlayNotificationSound, Mode=TwoWay}" VerticalAlignment="Center" />
+            </Grid>
         </ui:Card>
 
         <!-- Исключения -->
