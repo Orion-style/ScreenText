@@ -560,9 +560,10 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
             case IslandVisualMode.CompactIdle:
             {
-                double compactWidth = _settings.ShowMediaControls && _mediaState.HasSession
-                    ? 254.0
-                    : _shelfService.Count > 0 ? 218.0 : 192.0;
+                bool hasMedia = _settings.ShowMediaControls && _mediaState.HasSession;
+                double compactWidth = hasMedia
+                    ? (_shelfService.Count > 0 ? 334.0 : 308.0)
+                    : (_shelfService.Count > 0 ? 218.0 : 192.0);
                 return (compactWidth, CompactPillHeight, 18.0);
             }
 
@@ -615,24 +616,41 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
         if (_isDraggingOver)
         {
+            CompactStatusDot.Visibility = Visibility.Visible;
+            CompactMediaThumbBorder.Visibility = Visibility.Collapsed;
+            CompactMediaControls.Visibility = Visibility.Collapsed;
             CompactStatusDot.Background = new SolidColorBrush(Color.FromRgb(96, 165, 250));
+            TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
             TxtCompactStatus.Text = "Сбросьте ниже";
         }
         else if (hasMedia)
         {
-            CompactStatusDot.Background = _mediaState.IsPlaying
-                ? new SolidColorBrush(Color.FromRgb(16, 185, 129))
-                : new SolidColorBrush(Color.FromRgb(156, 163, 175));
-            TxtCompactStatus.Text = _mediaState.Title;
+            CompactStatusDot.Visibility = Visibility.Collapsed;
+            CompactMediaThumbBorder.Visibility = Visibility.Visible;
+            CompactMediaControls.Visibility = Visibility.Visible;
+            ImgCompactMediaThumb.Source = _mediaState.Thumbnail;
+            TxtCompactPlayPauseIcon.Text = _mediaState.IsPlaying ? "⏸" : "▶";
+            TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Left;
+            TxtCompactStatus.Text = string.IsNullOrWhiteSpace(_mediaState.Artist)
+                ? _mediaState.Title
+                : $"{_mediaState.Title} · {_mediaState.Artist}";
         }
         else if (shelfCount > 0)
         {
+            CompactStatusDot.Visibility = Visibility.Visible;
+            CompactMediaThumbBorder.Visibility = Visibility.Collapsed;
+            CompactMediaControls.Visibility = Visibility.Collapsed;
             CompactStatusDot.Background = new SolidColorBrush(Color.FromRgb(59, 130, 246));
+            TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
             TxtCompactStatus.Text = "Полка";
         }
         else
         {
+            CompactStatusDot.Visibility = Visibility.Visible;
+            CompactMediaThumbBorder.Visibility = Visibility.Collapsed;
+            CompactMediaControls.Visibility = Visibility.Collapsed;
             CompactStatusDot.Background = new SolidColorBrush(Color.FromRgb(59, 130, 246));
+            TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
             TxtCompactStatus.Text = "Zenith";
         }
 
@@ -846,6 +864,11 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void OnPillMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (FindAncestor<System.Windows.Controls.Primitives.ButtonBase>(e.OriginalSource as DependencyObject) != null)
+        {
+            return;
+        }
+
         if (!IsPopupMode(_currentMode))
         {
             IslandSprings.Scale(PillScale, 0.97, 0.16, 0.85);
@@ -864,6 +887,11 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void OnNotchMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (FindAncestor<System.Windows.Controls.Primitives.ButtonBase>(e.OriginalSource as DependencyObject) != null)
+        {
+            return;
+        }
+
         if (_hasActiveNotification)
         {
             DismissActiveNotification();

@@ -195,11 +195,12 @@
 
                 <!-- 1. Компактная капсула -->
                 <Grid x:Name="ViewCompactNotch"
-                      Margin="14,0,14,0"
+                      Margin="10,0,10,0"
                       VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
@@ -209,7 +210,22 @@
                             CornerRadius="3.5"
                             Background="#3B82F6"
                             VerticalAlignment="Center"
-                            Margin="0,0,8,0" />
+                            Margin="4,0,8,0" />
+
+                    <Border x:Name="CompactMediaThumbBorder"
+                            Grid.Column="0"
+                            Width="22" Height="22"
+                            CornerRadius="6"
+                            Background="#24FFFFFF"
+                            ClipToBounds="True"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0"
+                            Visibility="Collapsed">
+                        <Grid>
+                            <TextBlock Text="🎵" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image x:Name="ImgCompactMediaThumb" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
 
                     <TextBlock x:Name="TxtCompactStatus"
                                Grid.Column="1"
@@ -221,8 +237,37 @@
                                VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
 
+                    <StackPanel x:Name="CompactMediaControls"
+                                Grid.Column="2"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="8,0,0,0"
+                                Visibility="Collapsed">
+                        <Button Style="{StaticResource IslandRoundIconButtonStyle}"
+                                Width="22" Height="22"
+                                Margin="0,0,3,0"
+                                ToolTip="Предыдущий трек"
+                                Click="OnMediaPrevClicked">
+                            <TextBlock Text="⏮" FontSize="9.5" />
+                        </Button>
+                        <Button Style="{StaticResource IslandRoundIconButtonStyle}"
+                                Width="22" Height="22"
+                                Background="#3B82F6"
+                                Margin="0,0,3,0"
+                                ToolTip="Пауза / Воспроизведение"
+                                Click="OnMediaPlayPauseClicked">
+                            <TextBlock x:Name="TxtCompactPlayPauseIcon" Text="▶" FontSize="9.5" Foreground="White" />
+                        </Button>
+                        <Button Style="{StaticResource IslandRoundIconButtonStyle}"
+                                Width="22" Height="22"
+                                ToolTip="Следующий трек"
+                                Click="OnMediaNextClicked">
+                            <TextBlock Text="⏭" FontSize="9.5" />
+                        </Button>
+                    </StackPanel>
+
                     <Border x:Name="CompactShelfBadge"
-                            Grid.Column="2"
+                            Grid.Column="3"
                             Background="#28FFFFFF"
                             CornerRadius="7"
                             Padding="6,1.5"
