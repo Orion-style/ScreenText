@@ -1,4 +1,7 @@
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Windows.Media.Control;
@@ -15,6 +18,7 @@ public sealed class IslandMediaState
     public string Title { get; init; } = string.Empty;
     public string Artist { get; init; } = string.Empty;
     public string AppName { get; init; } = string.Empty;
+    public string SourceAppUserModelId { get; init; } = string.Empty;
     public ImageSource? Thumbnail { get; init; }
     public TimeSpan Position { get; init; }
     public TimeSpan Duration { get; init; }
@@ -157,6 +161,122 @@ public sealed class IslandMediaService : IDisposable
             _logger.LogWarning($"[DynamicIsland] Seek failed: {ex.Message}");
         }
     }
+
+    public bool TryActivateMediaAppWindow()
+    {
+        var state = CurrentState;
+        if (!state.HasSession) return false;
+
+        var aumid = state.SourceAppUserModelId;
+        var appHint = !string.IsNullOrWhiteSpace(aumid)
+            ? aumid.Split('!')[0].Replace(".exe", string.Empty, StringComparison.OrdinalIgnoreCase)
+            : string.Empty;
+        var titleHint = state.Title;
+
+        nint targetHwnd = FindMediaWindowHandle(appHint, state.AppName, titleHint);
+        if (targetHwnd == nint.Zero)
+        {
+            return false;
+        }
+
+        if (IsIconic(targetHwnd))
+        {
+            ShowWindow(targetHwnd, SW_RESTORE);
+        }
+        else
+        {
+            ShowWindow(targetHwnd, SW_SHOW);
+        }
+
+        return SetForegroundWindow(targetHwnd);
+    }
+
+    private static nint FindMediaWindowHandle(string appHint, string appName, string titleHint)
+    {
+        nint byTitle = nint.Zero;
+        nint byProcess = nint.Zero;
+        var myPid = Environment.ProcessId;
+
+        EnumWindows((hwnd, _) =>
+        {
+            if (!IsWindowVisible(hwnd)) return true;
+
+            GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == 0 || pid == myPid) return true;
+
+            int len = GetWindowTextLength(hwnd);
+            if (len <= 0) return true;
+
+            var sb = new StringBuilder(len + 1);
+            GetWindowText(hwnd, sb, sb.Capacity);
+            var windowTitle = sb.ToString();
+            if (string.IsNullOrWhiteSpace(windowTitle)) return true;
+
+            if (!string.IsNullOrWhiteSpace(titleHint) &&
+                titleHint.Length >= 3 &&
+                windowTitle.Contains(titleHint, StringComparison.OrdinalIgnoreCase))
+            {
+                byTitle = hwnd;
+                return false;
+            }
+
+            if (byProcess == nint.Zero && (!string.IsNullOrWhiteSpace(appHint) || !string.IsNullOrWhiteSpace(appName)))
+            {
+                try
+                {
+                    using var proc = Process.GetProcessById((int)pid);
+                    var procName = proc.ProcessName;
+                    if ((!string.IsNullOrWhiteSpace(appHint) && procName.Contains(appHint, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrWhiteSpace(appName) && procName.Contains(appName, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        byProcess = hwnd;
+                    }
+                }
+                catch
+                {
+                    // Ignore inaccessible processes
+                }
+            }
+
+            return true;
+        }, nint.Zero);
+
+        return byTitle != nint.Zero ? byTitle : byProcess;
+    }
+
+    private delegate bool EnumWindowsProc(nint hwnd, nint lParam);
+
+    private const int SW_SHOW = 5;
+    private const int SW_RESTORE = 9;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(nint hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowTextLength(nint hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(nint hWnd, StringBuilder lpString, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint hWnd);
 
     private void OnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
     {
@@ -370,6 +490,7 @@ public sealed class IslandMediaService : IDisposable
                 Title = string.IsNullOrWhiteSpace(title) ? "Без названия" : title,
                 Artist = artist,
                 AppName = FormatSourceAppName(session.SourceAppUserModelId),
+                SourceAppUserModelId = session.SourceAppUserModelId ?? string.Empty,
                 Thumbnail = thumb,
                 Position = position,
                 Duration = duration,

@@ -1644,6 +1644,12 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         await _mediaService.NextTrackAsync();
     }
 
+    private void OnMediaArtworkClicked(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _mediaService.TryActivateMediaAppWindow();
+    }
+
     private void OnMediaSeekDragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e)
     {
         _isSeekDragging = true;
