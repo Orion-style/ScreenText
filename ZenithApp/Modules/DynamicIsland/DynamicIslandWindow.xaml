@@ -841,6 +841,7 @@
                                     <Border x:Name="DrumHours"
                                             Grid.Column="0"
                                             Background="Transparent"
+                                            ClipToBounds="True"
                                             Cursor="SizeNS"
                                             ToolTip="Крутите колёсиком или потяните вверх/вниз"
                                             PreviewMouseWheel="OnDrumHoursWheel"
@@ -849,6 +850,9 @@
                                             PreviewMouseLeftButtonUp="OnDrumMouseUp"
                                             Tag="H">
                                         <StackPanel HorizontalAlignment="Center">
+                                            <StackPanel.RenderTransform>
+                                                <TranslateTransform x:Name="HourDrumShift" />
+                                            </StackPanel.RenderTransform>
                                             <TextBlock x:Name="TxtHourPrev" Text="23" Foreground="#6B7280" FontSize="14.5" HorizontalAlignment="Center" Margin="0,2" MouseLeftButtonUp="OnDrumStepClick" Tag="H:-1" Cursor="Hand" />
                                             <TextBlock x:Name="TxtHourCurr" Text="00" Foreground="White" FontSize="27" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2" />
                                             <TextBlock x:Name="TxtHourNext" Text="01" Foreground="#6B7280" FontSize="14.5" HorizontalAlignment="Center" Margin="0,2" MouseLeftButtonUp="OnDrumStepClick" Tag="H:+1" Cursor="Hand" />
@@ -861,6 +865,7 @@
                                     <Border x:Name="DrumMinutes"
                                             Grid.Column="2"
                                             Background="Transparent"
+                                            ClipToBounds="True"
                                             Cursor="SizeNS"
                                             ToolTip="Крутите колёсиком или потяните вверх/вниз"
                                             PreviewMouseWheel="OnDrumMinutesWheel"
@@ -869,6 +874,9 @@
                                             PreviewMouseLeftButtonUp="OnDrumMouseUp"
                                             Tag="M">
                                         <StackPanel HorizontalAlignment="Center">
+                                            <StackPanel.RenderTransform>
+                                                <TranslateTransform x:Name="MinDrumShift" />
+                                            </StackPanel.RenderTransform>
                                             <TextBlock x:Name="TxtMinPrev" Text="04" Foreground="#6B7280" FontSize="14.5" HorizontalAlignment="Center" Margin="0,2" MouseLeftButtonUp="OnDrumStepClick" Tag="M:-1" Cursor="Hand" />
                                             <TextBlock x:Name="TxtMinCurr" Text="05" Foreground="White" FontSize="27" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2" />
                                             <TextBlock x:Name="TxtMinNext" Text="06" Foreground="#6B7280" FontSize="14.5" HorizontalAlignment="Center" Margin="0,2" MouseLeftButtonUp="OnDrumStepClick" Tag="M:+1" Cursor="Hand" />
@@ -881,6 +889,7 @@
                                     <Border x:Name="DrumSeconds"
                                             Grid.Column="4"
                                             Background="Transparent"
+                                            ClipToBounds="True"
                                             Cursor="SizeNS"
                                             ToolTip="Крутите колёсиком или потяните вверх/вниз"
                                             PreviewMouseWheel="OnDrumSecondsWheel"
@@ -889,6 +898,9 @@
                                             PreviewMouseLeftButtonUp="OnDrumMouseUp"
                                             Tag="S">
                                         <StackPanel HorizontalAlignment="Center">
+                                            <StackPanel.RenderTransform>
+                                                <TranslateTransform x:Name="SecDrumShift" />
+                                            </StackPanel.RenderTransform>
                                             <TextBlock x:Name="TxtSecPrev" Text="59" Foreground="#6B7280" FontSize="14.5" HorizontalAlignment="Center" Margin="0,2" MouseLeftButtonUp="OnDrumStepClick" Tag="S:-1" Cursor="Hand" />
                                             <TextBlock x:Name="TxtSecCurr" Text="00" Foreground="White" FontSize="27" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2" />
                                             <TextBlock x:Name="TxtSecNext" Text="01" Foreground="#6B7280" FontSize="14.5" HorizontalAlignment="Center" Margin="0,2" MouseLeftButtonUp="OnDrumStepClick" Tag="S:+1" Cursor="Hand" />
@@ -913,7 +925,7 @@
                                 </StackPanel>
 
                                 <!-- Кнопка Пуск строго под минутами (иконка) + иконка сброса справа при работе -->
-                                <Grid HorizontalAlignment="Center">
+                                <Grid HorizontalAlignment="Center" Margin="0,0,0,4">
                                     <Button x:Name="BtnUserTimerToggle"
                                             Style="{StaticResource IslandWhitePlayButtonStyle}"
                                             Width="38" Height="38"

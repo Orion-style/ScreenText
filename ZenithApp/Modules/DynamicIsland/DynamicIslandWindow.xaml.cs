@@ -644,8 +644,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
                     return (PopupCardWidth, 120.0, 22.0);
                 }
 
+                activeView.InvalidateMeasure();
                 activeView.Measure(new Size(PopupCardWidth - 2, 460));
-                double measuredHeight = Math.Clamp(Math.Ceiling(activeView.DesiredSize.Height) + 2, 74.0, 460.0);
+                double measuredHeight = Math.Clamp(Math.Ceiling(activeView.DesiredSize.Height) + 6, 74.0, 470.0);
                 return (PopupCardWidth, measuredHeight, 22.0);
             }
         }
@@ -1015,19 +1016,31 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void StepDrum(string unit, int delta)
     {
+        TranslateTransform? shift = null;
         switch (unit)
         {
             case "H":
                 _pickerHours = (_pickerHours + delta + 24) % 24;
+                shift = HourDrumShift;
                 break;
             case "M":
                 _pickerMinutes = (_pickerMinutes + delta + 60) % 60;
+                shift = MinDrumShift;
                 break;
             case "S":
                 _pickerSeconds = (_pickerSeconds + delta + 60) % 60;
+                shift = SecDrumShift;
                 break;
         }
         UpdateUserTimerVisuals();
+
+        if (shift != null && delta != 0)
+        {
+            double startY = delta > 0 ? 18.0 : -18.0;
+            IslandSprings.Stop(shift, TranslateTransform.YProperty);
+            shift.Y = startY;
+            IslandSprings.To(shift, TranslateTransform.YProperty, 0.0, 0.22, 0.84);
+        }
     }
 
     private void OnDrumHoursWheel(object sender, MouseWheelEventArgs e)
@@ -1182,6 +1195,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         TxtSecNext.Text = ((_pickerSeconds + 1) % 60).ToString("D2");
 
         bool showRunning = _isUserTimerRunning || _isUserTimerPaused;
+        bool visibilityChanged = (TimerPickerGrid.Visibility == Visibility.Visible) == showRunning;
+
         TimerPickerGrid.Visibility = showRunning ? Visibility.Collapsed : Visibility.Visible;
         TimerRunningPanel.Visibility = showRunning ? Visibility.Visible : Visibility.Collapsed;
         BtnUserTimerReset.Visibility = showRunning ? Visibility.Visible : Visibility.Collapsed;
@@ -1191,6 +1206,14 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         TxtUserTimerStatus.Text = _isUserTimerRunning ? "Идёт отсчёт..." : "Пауза";
         TxtUserTimerPlayIcon.Text = _isUserTimerRunning ? "\uE769" : "\uE768";
         BtnUserTimerToggle.ToolTip = _isUserTimerRunning ? "Пауза" : "Пуск";
+
+        if (visibilityChanged && _currentMode == IslandVisualMode.ExpandedDrawer && _activeTab == IslandTab.Timer)
+        {
+            var (targetWidth, targetHeight, targetRadius) = MeasureTargetPillSize(IslandVisualMode.ExpandedDrawer);
+            IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.36, 0.82);
+            IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.36, 0.82);
+            IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.36, 0.82);
+        }
     }
 
     #region Notification & Countdown Timers
