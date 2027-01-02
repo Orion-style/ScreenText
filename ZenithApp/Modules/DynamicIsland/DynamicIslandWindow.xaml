@@ -107,21 +107,79 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Padding" Value="12,5" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="13.5" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="TabBorder"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}">
+                                CornerRadius="8">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="TabBorder" Property="Background" Value="#1EFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="IslandGhostIconButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#E5E7EB" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="16">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#20FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#34FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="IslandWhitePlayButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#F3F4F6" />
+            <Setter Property="Foreground" Value="#111318" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="21">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#D1D5DB" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -145,7 +203,7 @@
                                     <RepeatButton Command="Slider.DecreaseLarge" IsTabStop="False">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="4" CornerRadius="2" Background="#60A5FA" VerticalAlignment="Center" />
+                                                <Border Height="4" CornerRadius="2" Background="#F3F4F6" VerticalAlignment="Center" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -160,10 +218,10 @@
                                     </RepeatButton>
                                 </Track.IncreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Width="10" Height="10">
+                                    <Thumb Width="12" Height="12">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Fill="White" />
+                                                <Ellipse Fill="#FFFFFF" />
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -323,26 +381,25 @@
                                 VerticalAlignment="Center"
                                 Margin="8,0,0,0"
                                 Visibility="Collapsed">
-                        <Button Style="{StaticResource IslandRoundIconButtonStyle}"
+                        <Button Style="{StaticResource IslandGhostIconButtonStyle}"
                                 Width="22" Height="22"
                                 Margin="0,0,3,0"
                                 ToolTip="Предыдущий трек"
                                 Click="OnMediaPrevClicked">
-                            <TextBlock Text="⏮" FontSize="9.5" />
+                            <TextBlock Text="&#xE892;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
                         </Button>
-                        <Button Style="{StaticResource IslandRoundIconButtonStyle}"
+                        <Button Style="{StaticResource IslandWhitePlayButtonStyle}"
                                 Width="22" Height="22"
-                                Background="#3B82F6"
                                 Margin="0,0,3,0"
                                 ToolTip="Пауза / Воспроизведение"
                                 Click="OnMediaPlayPauseClicked">
-                            <TextBlock x:Name="TxtCompactPlayPauseIcon" Text="▶" FontSize="9.5" Foreground="White" />
+                            <TextBlock x:Name="TxtCompactPlayPauseIcon" Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#111318" />
                         </Button>
-                        <Button Style="{StaticResource IslandRoundIconButtonStyle}"
+                        <Button Style="{StaticResource IslandGhostIconButtonStyle}"
                                 Width="22" Height="22"
                                 ToolTip="Следующий трек"
                                 Click="OnMediaNextClicked">
-                            <TextBlock Text="⏭" FontSize="9.5" />
+                            <TextBlock Text="&#xE893;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
                         </Button>
                     </StackPanel>
 
@@ -554,26 +611,29 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="BtnTabMedia"
                                         Style="{StaticResource IslandTabButtonStyle}"
-                                        Content="Музыка"
+                                        Content="&#xE8D6;"
+                                        ToolTip="Музыка"
                                         Click="OnTabMediaClicked" />
                                 <Button x:Name="BtnTabTimer"
                                         Style="{StaticResource IslandTabButtonStyle}"
-                                        Content="Таймер"
+                                        Content="&#xE916;"
+                                        ToolTip="Таймер"
                                         Margin="2,0"
                                         Click="OnTabTimerClicked" />
                                 <Button x:Name="BtnTabFiles"
                                         Style="{StaticResource IslandTabButtonStyle}"
-                                        Content="Файлы"
+                                        Content="&#xE8B7;"
+                                        ToolTip="Файлы"
                                         Click="OnTabFilesClicked" />
                             </StackPanel>
                         </Border>
 
                         <Button Grid.Column="1"
-                                Style="{StaticResource IslandRoundIconButtonStyle}"
+                                Style="{StaticResource IslandGhostIconButtonStyle}"
                                 Width="28" Height="28"
                                 ToolTip="Свернуть"
                                 Click="OnCollapseDrawerClicked">
-                            <TextBlock Text="▲" FontSize="9.5" Foreground="#D1D5DB" />
+                            <TextBlock Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#D1D5DB" />
                         </Button>
                     </Grid>
 
@@ -615,7 +675,7 @@
                                     </Grid.ColumnDefinitions>
 
                                     <Border Grid.Column="0"
-                                            Width="84" Height="84"
+                                            Width="90" Height="90"
                                             CornerRadius="16"
                                             Background="#24FFFFFF"
                                             BorderBrush="#22FFFFFF"
@@ -623,31 +683,31 @@
                                             ClipToBounds="True"
                                             Margin="0,0,14,0">
                                         <Grid>
-                                            <TextBlock Text="🎵" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.85" />
+                                            <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="28" Foreground="#9CA3AF" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             <Image x:Name="ImgMediaThumb" Stretch="UniformToFill" />
                                         </Grid>
                                     </Border>
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock x:Name="TxtMediaSource"
-                                                   Text="МЕДИА"
-                                                   Foreground="#93C5FD"
-                                                   FontSize="10"
-                                                   FontWeight="Bold"
+                                                   Text="MUSIC"
+                                                   Foreground="#9CA3AF"
+                                                   FontSize="10.5"
+                                                   FontWeight="SemiBold"
                                                    Margin="0,0,0,4"
                                                    Visibility="Collapsed" />
                                         <TextBlock x:Name="TxtMediaTitle"
                                                    Text="Трек"
                                                    Foreground="White"
-                                                   FontSize="15.5"
+                                                   FontSize="16.5"
                                                    FontWeight="SemiBold"
                                                    TextWrapping="Wrap"
-                                                   MaxHeight="42"
+                                                   MaxHeight="44"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock x:Name="TxtMediaArtist"
                                                    Text="Исполнитель"
                                                    Foreground="#B4BCC8"
-                                                   FontSize="12.5"
+                                                   FontSize="13"
                                                    Margin="0,3,0,0"
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
@@ -664,7 +724,7 @@
                                     <TextBlock x:Name="TxtMediaPos"
                                                Grid.Column="0"
                                                Text="0:00"
-                                               Foreground="#9CA3AF"
+                                               Foreground="#B4BCC8"
                                                FontSize="11"
                                                MinWidth="34"
                                                VerticalAlignment="Center" />
@@ -680,55 +740,53 @@
                                     <TextBlock x:Name="TxtMediaDur"
                                                Grid.Column="2"
                                                Text="0:00"
-                                               Foreground="#9CA3AF"
+                                               Foreground="#B4BCC8"
                                                FontSize="11"
                                                MinWidth="34"
                                                TextAlignment="Right"
                                                VerticalAlignment="Center" />
                                 </Grid>
 
-                                <!-- Кнопки управления воспроизведением -->
+                                <!-- Кнопки управления воспроизведением (в стиле WinOrbit) -->
                                 <StackPanel Grid.Row="2"
                                             Orientation="Horizontal"
-                                            HorizontalAlignment="Center"
+                                            HorizontalAlignment="Left"
                                             Margin="0,10,0,0">
                                     <Button x:Name="BtnMediaSkipBack"
-                                            Style="{StaticResource IslandIconButtonStyle}"
-                                            Content="−10"
-                                            FontSize="11"
-                                            FontWeight="SemiBold"
-                                            Margin="0,0,6,0"
+                                            Style="{StaticResource IslandGhostIconButtonStyle}"
+                                            Width="34" Height="34"
+                                            Margin="0,0,4,0"
                                             ToolTip="Назад на 10 сек"
-                                            Click="OnMediaSkipBackClicked" />
-                                    <Button Style="{StaticResource IslandRoundIconButtonStyle}"
-                                            Width="32" Height="32"
-                                            Margin="0,0,10,0"
+                                            Click="OnMediaSkipBackClicked">
+                                        <TextBlock Text="−10" FontSize="11.5" FontWeight="SemiBold" Foreground="#E5E7EB" />
+                                    </Button>
+                                    <Button Style="{StaticResource IslandGhostIconButtonStyle}"
+                                            Width="34" Height="34"
+                                            Margin="0,0,8,0"
                                             ToolTip="Предыдущий трек"
                                             Click="OnMediaPrevClicked">
-                                        <TextBlock Text="⏮" FontSize="12" />
+                                        <TextBlock Text="&#xE892;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="White" />
                                     </Button>
-                                    <Button Style="{StaticResource IslandRoundIconButtonStyle}"
-                                            Width="40" Height="40"
-                                            Background="#3B82F6"
-                                            Margin="0,0,10,0"
+                                    <Button Style="{StaticResource IslandWhitePlayButtonStyle}"
+                                            Margin="0,0,8,0"
                                             ToolTip="Пауза / Воспроизведение"
                                             Click="OnMediaPlayPauseClicked">
-                                        <TextBlock x:Name="TxtMediaPlayPauseIcon" Text="▶" FontSize="14" Foreground="White" />
+                                        <TextBlock x:Name="TxtMediaPlayPauseIcon" Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="#111318" />
                                     </Button>
-                                    <Button Style="{StaticResource IslandRoundIconButtonStyle}"
-                                            Width="32" Height="32"
-                                            Margin="0,0,6,0"
+                                    <Button Style="{StaticResource IslandGhostIconButtonStyle}"
+                                            Width="34" Height="34"
+                                            Margin="0,0,4,0"
                                             ToolTip="Следующий трек"
                                             Click="OnMediaNextClicked">
-                                        <TextBlock Text="⏭" FontSize="12" />
+                                        <TextBlock Text="&#xE893;" FontFamily="Segoe MDL2 Assets" FontSize="13.5" Foreground="White" />
                                     </Button>
                                     <Button x:Name="BtnMediaSkipForward"
-                                            Style="{StaticResource IslandIconButtonStyle}"
-                                            Content="+10"
-                                            FontSize="11"
-                                            FontWeight="SemiBold"
+                                            Style="{StaticResource IslandGhostIconButtonStyle}"
+                                            Width="34" Height="34"
                                             ToolTip="Вперёд на 10 сек"
-                                            Click="OnMediaSkipForwardClicked" />
+                                            Click="OnMediaSkipForwardClicked">
+                                        <TextBlock Text="+10" FontSize="11.5" FontWeight="SemiBold" Foreground="#E5E7EB" />
+                                    </Button>
                                 </StackPanel>
                             </Grid>
                         </Grid>

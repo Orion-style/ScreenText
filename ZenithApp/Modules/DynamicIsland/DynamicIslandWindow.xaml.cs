@@ -158,6 +158,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private bool _isHiddenByFullscreen;
     private bool _isSeekDragging;
     private bool _updatingSeekSlider;
+    private ImageSource? _lastArtWashSource;
+    private Brush? _lastArtWashBrush;
 
     // Built-in quick timer state
     private TimeSpan _userTimerDuration = TimeSpan.FromMinutes(5);
@@ -526,6 +528,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
         PositionCanvasWindow();
         UpdateNotchVisuals();
+        UpdateArtWash(_mediaState.Thumbnail);
 
         // Невидимый мостик 1/255 alpha только во время перетаскивания, чтобы зазор не мигал DragLeave
         RootGrid.Background = _isDraggingOver ? DragHitBridgeBrush : null;
@@ -678,7 +681,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             CompactMediaThumbBorder.Visibility = Visibility.Visible;
             CompactMediaControls.Visibility = Visibility.Visible;
             ImgCompactMediaThumb.Source = _mediaState.Thumbnail;
-            TxtCompactPlayPauseIcon.Text = _mediaState.IsPlaying ? "⏸" : "▶";
+            TxtCompactPlayPauseIcon.Text = _mediaState.IsPlaying ? "\uE769" : "\uE768";
             TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Left;
             TxtCompactStatus.Text = string.IsNullOrWhiteSpace(_mediaState.Artist)
                 ? _mediaState.Title
@@ -741,7 +744,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             TxtMediaSource.Visibility = Visibility.Collapsed;
         }
 
-        TxtMediaPlayPauseIcon.Text = _mediaState.IsPlaying ? "⏸" : "▶";
+        TxtMediaPlayPauseIcon.Text = _mediaState.IsPlaying ? "\uE769" : "\uE768";
         ImgMediaThumb.Source = _mediaState.Thumbnail;
 
         UpdateArtWash(_mediaState.Thumbnail);
@@ -818,9 +821,21 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void UpdateArtWash(ImageSource? source)
     {
-        if (source is not System.Windows.Media.Imaging.BitmapSource bmp)
+        bool musicVisible = _settings.ShowMediaControls &&
+                            _mediaState.HasSession &&
+                            (_currentMode == IslandVisualMode.CompactIdle ||
+                             (_currentMode == IslandVisualMode.ExpandedDrawer && _activeTab == IslandTab.Media));
+
+        if (!musicVisible || source is not System.Windows.Media.Imaging.BitmapSource bmp)
         {
-            IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.35, IslandSprings.Smooth);
+            IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.40, IslandSprings.Smooth);
+            return;
+        }
+
+        if (ReferenceEquals(source, _lastArtWashSource) && _lastArtWashBrush != null)
+        {
+            ArtWashOverlay.Background = _lastArtWashBrush;
+            IslandSprings.To(ArtWashOverlay, OpacityProperty, 1.0, 0.45, IslandSprings.Smooth);
             return;
         }
 
@@ -828,44 +843,72 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         {
             var scaled = new System.Windows.Media.Imaging.TransformedBitmap(
                 bmp,
-                new ScaleTransform(8.0 / Math.Max(1, bmp.PixelWidth), 8.0 / Math.Max(1, bmp.PixelHeight)));
-            var stride = 8 * 4;
-            var pixels = new byte[8 * stride];
+                new ScaleTransform(12.0 / Math.Max(1, bmp.PixelWidth), 12.0 / Math.Max(1, bmp.PixelHeight)));
+            var stride = 12 * 4;
+            var pixels = new byte[12 * stride];
             var formatted = new System.Windows.Media.Imaging.FormatConvertedBitmap(scaled, PixelFormats.Bgra32, null, 0);
             formatted.CopyPixels(pixels, stride, 0);
 
             long rSum = 0, gSum = 0, bSum = 0;
             int count = 0;
+            byte bestR = 59, bestG = 130, bestB = 246;
+            int bestScore = -1;
+
             for (int i = 0; i < pixels.Length; i += 4)
             {
                 byte b = pixels[i];
                 byte g = pixels[i + 1];
                 byte r = pixels[i + 2];
-                if (r + g + b < 45) continue;
-                rSum += r;
-                gSum += g;
-                bSum += b;
-                count++;
+                int max = Math.Max(r, Math.Max(g, b));
+                int min = Math.Min(r, Math.Min(g, b));
+                int chroma = max - min;
+                int luma = r + g + b;
+
+                if (luma > 45)
+                {
+                    rSum += r;
+                    gSum += g;
+                    bSum += b;
+                    count++;
+                }
+
+                int score = chroma * 2 + (luma > 70 && luma < 660 ? max : 0);
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestR = r;
+                    bestG = g;
+                    bestB = b;
+                }
             }
 
             if (count == 0)
             {
-                IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.35, IslandSprings.Smooth);
+                IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.40, IslandSprings.Smooth);
                 return;
             }
 
             var avg = Color.FromRgb((byte)(rSum / count), (byte)(gSum / count), (byte)(bSum / count));
-            var washBrush = new LinearGradientBrush(
-                Color.FromArgb(95, avg.R, avg.G, avg.B),
-                Color.FromArgb(12, avg.R, avg.G, avg.B),
-                new Point(0, 0),
-                new Point(1, 1));
+            var accent = Color.FromRgb(bestR, bestG, bestB);
+
+            var washBrush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 1)
+            };
+            washBrush.GradientStops.Add(new GradientStop(Color.FromArgb(145, accent.R, accent.G, accent.B), 0.0));
+            washBrush.GradientStops.Add(new GradientStop(Color.FromArgb(80, avg.R, avg.G, avg.B), 0.52));
+            washBrush.GradientStops.Add(new GradientStop(Color.FromArgb(22, avg.R, avg.G, avg.B), 1.0));
+            washBrush.Freeze();
+
+            _lastArtWashSource = source;
+            _lastArtWashBrush = washBrush;
             ArtWashOverlay.Background = washBrush;
             IslandSprings.To(ArtWashOverlay, OpacityProperty, 1.0, 0.45, IslandSprings.Smooth);
         }
         catch
         {
-            IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.35, IslandSprings.Smooth);
+            IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.40, IslandSprings.Smooth);
         }
     }
 
@@ -880,6 +923,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         _activeTab = tab;
         UpdateTabVisuals();
         UpdateMediaTickTimer();
+        UpdateArtWash(_mediaState.Thumbnail);
 
         if (_currentMode == IslandVisualMode.ExpandedDrawer && animate)
         {
@@ -913,7 +957,6 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     {
         button.Background = active ? new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)) : Brushes.Transparent;
         button.Foreground = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(156, 163, 175));
-        button.FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
     }
 
     private void OnTabMediaClicked(object sender, RoutedEventArgs e)
