@@ -107,6 +107,11 @@ public partial class SettingsWindow : FluentWindow
                 _viewModel.DynamicIslandSettings?.RefreshShelfInfo();
                 DynamicIslandConfigContainer.Visibility = Visibility.Visible;
             }
+            else if (moduleVm.Id == ZenithApp.Modules.Touchpad.TouchpadModule.ModuleId)
+            {
+                _viewModel.TouchpadSettings?.RefreshStatus();
+                TouchpadConfigContainer.Visibility = Visibility.Visible;
+            }
             else
             {
                 CardConfigPlaceholder.Visibility = Visibility.Visible;
@@ -125,6 +130,7 @@ public partial class SettingsWindow : FluentWindow
         NextSessionConfigContainer.Visibility = Visibility.Collapsed;
         StickyNotesConfigContainer.Visibility = Visibility.Collapsed;
         DynamicIslandConfigContainer.Visibility = Visibility.Collapsed;
+        TouchpadConfigContainer.Visibility = Visibility.Collapsed;
         CardConfigPlaceholder.Visibility = Visibility.Collapsed;
     }
 

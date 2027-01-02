@@ -1,0 +1,182 @@
+<Window x:Class="ZenithApp.Modules.Touchpad.TouchpadSensitivityWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Чувствительность тачпада"
+        Width="400"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="OnWindowPreviewKeyDown"
+        Deactivated="OnWindowDeactivated">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Border Margin="14"
+            CornerRadius="14"
+            Background="{DynamicResource ApplicationBackgroundBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22"
+                              ShadowDepth="4"
+                              Opacity="0.32"
+                              Color="#000000" />
+        </Border.Effect>
+
+        <StackPanel Margin="18,16,18,14">
+            <!-- Заголовок -->
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0"
+                        Width="34" Height="34"
+                        CornerRadius="8"
+                        Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                        Margin="0,0,10,0">
+                    <ui:SymbolIcon Symbol="Touchpad24"
+                                   FontSize="18"
+                                   Foreground="{DynamicResource SystemAccentColorLight1Brush}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Чувствительность тачпада"
+                               FontSize="15"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <TextBlock x:Name="TxtSubtitle"
+                               Text="Выберите режим для игр или печати"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+
+                <ui:Button Grid.Column="2"
+                           Icon="{ui:SymbolIcon Dismiss16}"
+                           Appearance="Transparent"
+                           Padding="6"
+                           ToolTip="Закрыть (Esc)"
+                           Click="OnCloseClicked" />
+            </Grid>
+
+            <!-- Предупреждение если тачпад не найден / выключен -->
+            <ui:InfoBar x:Name="WarningBar"
+                        IsOpen="False"
+                        IsClosable="False"
+                        Severity="Warning"
+                        Margin="0,0,0,10" />
+
+            <!-- Список уровней чувствительности -->
+            <ItemsControl x:Name="OptionsList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Click="OnOptionClicked"
+                                Tag="{Binding Level}"
+                                Margin="0,0,0,7"
+                                Padding="0"
+                                HorizontalContentAlignment="Stretch"
+                                Cursor="Hand"
+                                FocusVisualStyle="{x:Null}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="OptionBorder"
+                                            CornerRadius="10"
+                                            Padding="12,10"
+                                            BorderThickness="1.5">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorLight1Brush}" />
+                                                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Номер клавиши (1-4) -->
+                                            <Border Grid.Column="0"
+                                                    Width="26" Height="26"
+                                                    CornerRadius="6"
+                                                    Margin="0,0,12,0"
+                                                    VerticalAlignment="Center"
+                                                    Background="{DynamicResource SubtleFillColorTertiaryBrush}"
+                                                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                                    BorderThickness="1">
+                                                <TextBlock Text="{Binding ShortcutNumber}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </Border>
+
+                                            <!-- Название и описание -->
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="13.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                <TextBlock Text="{Binding Subtitle}"
+                                                           FontSize="11.5"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+
+                                            <!-- Галочка активного режима -->
+                                            <ui:SymbolIcon Grid.Column="2"
+                                                           Symbol="CheckmarkCircle24"
+                                                           FontSize="20"
+                                                           VerticalAlignment="Center"
+                                                           Margin="8,0,0,0"
+                                                           Foreground="{DynamicResource SystemAccentColorLight1Brush}"
+                                                           Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="OptionBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="OptionBorder" Property="Opacity" Value="0.85" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Подсказка внизу -->
+            <TextBlock Text="1–4 быстрый выбор  •  ↑↓ + Enter  •  Esc закрыть"
+                       FontSize="11"
+                       HorizontalAlignment="Center"
+                       Margin="0,4,0,0"
+                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+        </StackPanel>
+    </Border>
+</Window>

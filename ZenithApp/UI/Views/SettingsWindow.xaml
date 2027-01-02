@@ -14,6 +14,7 @@
         xmlns:nextsession="clr-namespace:ZenithApp.Modules.NextSession"
         xmlns:stickynotes="clr-namespace:ZenithApp.Modules.StickyNotes"
         xmlns:island="clr-namespace:ZenithApp.Modules.DynamicIsland"
+        xmlns:touchpad="clr-namespace:ZenithApp.Modules.Touchpad"
         mc:Ignorable="d"
         Title="{DynamicResource App_Title}"
         Icon="/Resources/app.ico"
@@ -394,6 +395,13 @@
                                             Visibility="Collapsed"
                                             Margin="0,0,0,16">
                                 <island:DynamicIslandSettingsView DataContext="{Binding DynamicIslandSettings}" />
+                            </ContentControl>
+
+                            <!-- Настройки модуля Touchpad -->
+                            <ContentControl x:Name="TouchpadConfigContainer"
+                                            Visibility="Collapsed"
+                                            Margin="0,0,0,16">
+                                <touchpad:TouchpadSettingsView DataContext="{Binding TouchpadSettings}" />
                             </ContentControl>
 
                             <!-- Плейсхолдер под дальнейшие настройки остальных модулей -->

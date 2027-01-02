@@ -29,6 +29,7 @@ public sealed class AppSettings
     public ZenithApp.Modules.NextSession.NextSessionSettings NextSession { get; set; } = new();
     public ZenithApp.Modules.StickyNotes.StickyNotesSettings StickyNotes { get; set; } = new();
     public ZenithApp.Modules.DynamicIsland.DynamicIslandSettings DynamicIsland { get; set; } = new();
+    public ZenithApp.Modules.Touchpad.TouchpadSettings Touchpad { get; set; } = new();
 
     public bool IsModuleEnabled(string moduleId, bool defaultValue = false)
     {

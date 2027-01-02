@@ -1,0 +1,117 @@
+<UserControl x:Class="ZenithApp.Modules.Touchpad.TouchpadSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             mc:Ignorable="d"
+             d:DesignHeight="420" d:DesignWidth="600">
+    <StackPanel>
+        <!-- Текущее состояние и быстрый выбор -->
+        <ui:Card Padding="16" Margin="0,0,0,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{Binding CurrentSensitivityText}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding TouchpadStatusText}"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Margin="0,4,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="1"
+                               Content="Открыть окно выбора"
+                               Appearance="Primary"
+                               Icon="{ui:SymbolIcon Touchpad24}"
+                               Command="{Binding OpenPopupCommand}"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <Separator Margin="0,14,0,14" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="Быстрое переключение здесь" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="Вы можете сразу выбрать нужную чувствительность из списка"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Margin="0,2,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1"
+                              SelectedIndex="{Binding SelectedSensitivityIndex, Mode=TwoWay}"
+                              Width="200"
+                              VerticalAlignment="Center">
+                        <ComboBoxItem Content="Максимальная (для игр)" />
+                        <ComboBoxItem Content="Высокая" />
+                        <ComboBoxItem Content="Средняя (по умолчанию)" />
+                        <ComboBoxItem Content="Низкая (для печати)" />
+                    </ComboBox>
+                </Grid>
+            </StackPanel>
+        </ui:Card>
+
+        <!-- Горячая клавиша вызова -->
+        <ui:Card Padding="16" Margin="0,0,0,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="Горячая клавиша вызова окна" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                        <TextBlock Text="Нажмите на поле и задайте сочетание клавиш (по умолчанию Ctrl + Alt + T)"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Margin="0,4,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBox x:Name="TxtHotkey"
+                             Grid.Column="1"
+                             MinWidth="190"
+                             MaxWidth="260"
+                             Padding="10,6"
+                             Text="{Binding HotkeyText, Mode=OneWay}"
+                             IsReadOnly="True"
+                             Cursor="Hand"
+                             PreviewKeyDown="OnHotkeyPreviewKeyDown"
+                             VerticalAlignment="Center"
+                             TextAlignment="Center" />
+                </Grid>
+
+                <ui:InfoBar Title="Конфликт горячих клавиш"
+                            Message="{Binding ConflictMessage}"
+                            IsOpen="{Binding HasConflict}"
+                            Severity="Error"
+                            IsClosable="False"
+                            Margin="0,12,0,0" />
+            </StackPanel>
+        </ui:Card>
+
+        <!-- Уведомление -->
+        <ui:Card Padding="16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="Уведомление при смене режима" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                    <TextBlock Text="Показывать всплывающее уведомление после выбора чувствительности"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Margin="0,4,0,0"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <ui:ToggleSwitch Grid.Column="1"
+                                 IsChecked="{Binding ShowNotificationOnChange, Mode=TwoWay}"
+                                 VerticalAlignment="Center" />
+            </Grid>
+        </ui:Card>
+    </StackPanel>
+</UserControl>

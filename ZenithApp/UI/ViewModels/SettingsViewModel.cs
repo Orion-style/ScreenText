@@ -18,6 +18,7 @@ using ZenithApp.Modules.Screenshot;
 using ZenithApp.Modules.SmartLinks;
 using ZenithApp.Modules.SnapZones;
 using ZenithApp.Modules.StickyNotes;
+using ZenithApp.Modules.Touchpad;
 using ZenithApp.UI.Common;
 
 namespace ZenithApp.UI.ViewModels;
@@ -37,6 +38,7 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     private readonly NextSessionModule? _nextSessionModule;
     private readonly StickyNotesModule? _stickyNotesModule;
     private readonly DynamicIslandModule? _dynamicIslandModule;
+    private readonly TouchpadModule? _touchpadModule;
 
     private bool _startWithWindows;
     private bool _isAlwaysRunAsAdmin;
@@ -56,7 +58,8 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         IElevationService? elevationService = null,
         NextSessionModule? nextSessionModule = null,
         StickyNotesModule? stickyNotesModule = null,
-        DynamicIslandModule? dynamicIslandModule = null)
+        DynamicIslandModule? dynamicIslandModule = null,
+        TouchpadModule? touchpadModule = null)
     {
         _settingsService = settingsService;
         _autoLaunchService = autoLaunchService;
@@ -71,6 +74,7 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         _nextSessionModule = nextSessionModule;
         _stickyNotesModule = stickyNotesModule;
         _dynamicIslandModule = dynamicIslandModule;
+        _touchpadModule = touchpadModule;
 
         _startWithWindows = _autoLaunchService.IsAutoLaunchEnabled();
         if (_settingsService.Current.StartWithWindows != _startWithWindows)
@@ -132,6 +136,11 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
             DynamicIslandSettings = new DynamicIslandSettingsViewModel(_dynamicIslandModule, _settingsService);
         }
 
+        if (_touchpadModule != null)
+        {
+            TouchpadSettings = new TouchpadSettingsViewModel(_touchpadModule, _settingsService);
+        }
+
         OpenSettingsFolderCommand = new RelayCommand(OpenSettingsFolder);
         RestartAsAdminCommand = new RelayCommand(RestartAsAdmin);
     }
@@ -145,6 +154,7 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
     public NextSessionSettingsViewModel? NextSessionSettings { get; }
     public StickyNotesSettingsViewModel? StickyNotesSettings { get; }
     public DynamicIslandSettingsViewModel? DynamicIslandSettings { get; }
+    public TouchpadSettingsViewModel? TouchpadSettings { get; }
 
     public ObservableCollection<ModuleItemViewModel> Modules { get; }
 
@@ -301,5 +311,6 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
         NextSessionSettings?.Dispose();
         StickyNotesSettings?.Dispose();
         DynamicIslandSettings?.Dispose();
+        TouchpadSettings?.Dispose();
     }
 }

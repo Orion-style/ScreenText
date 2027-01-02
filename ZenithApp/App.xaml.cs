@@ -14,6 +14,7 @@ using ZenithApp.Modules.Screenshot;
 using ZenithApp.Modules.SmartLinks;
 using ZenithApp.Modules.SnapZones;
 using ZenithApp.Modules.StickyNotes;
+using ZenithApp.Modules.Touchpad;
 using ZenithApp.UI.Tray;
 using ZenithApp.UI.ViewModels;
 using ZenithApp.UI.Views;
@@ -164,6 +165,9 @@ public partial class App : Application
         services.AddSingleton<IStickyNotesStorageService, StickyNotesStorageService>();
         services.AddSingleton<StickyNotesModule>();
         services.AddSingleton<IFeatureModule>(sp => sp.GetRequiredService<StickyNotesModule>());
+        services.AddSingleton<ITouchpadSensitivityService, TouchpadSensitivityService>();
+        services.AddSingleton<TouchpadModule>();
+        services.AddSingleton<IFeatureModule>(sp => sp.GetRequiredService<TouchpadModule>());
 
         // Module Manager
         services.AddSingleton<ModuleManager>();
