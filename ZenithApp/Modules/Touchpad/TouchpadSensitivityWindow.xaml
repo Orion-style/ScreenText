@@ -45,7 +45,7 @@
                         CornerRadius="8"
                         Background="{DynamicResource SubtleFillColorSecondaryBrush}"
                         Margin="0,0,10,0">
-                    <ui:SymbolIcon Symbol="Touchpad24"
+                    <ui:SymbolIcon Symbol="Laptop24"
                                    FontSize="18"
                                    Foreground="{DynamicResource SystemAccentColorLight1Brush}"
                                    HorizontalAlignment="Center"

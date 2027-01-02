@@ -25,7 +25,7 @@
                     <ui:Button Grid.Column="1"
                                Content="Открыть окно выбора"
                                Appearance="Primary"
-                               Icon="{ui:SymbolIcon Touchpad24}"
+                               Icon="{ui:SymbolIcon Laptop24}"
                                Command="{Binding OpenPopupCommand}"
                                VerticalAlignment="Center" />
                 </Grid>

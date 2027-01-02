@@ -187,4 +187,10 @@ public class TouchpadModuleTests
         var formatted = TouchpadModule.FormatHotkey(KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Shift, Key.G);
         Assert.Equal("Ctrl + Alt + Shift + G", formatted);
     }
+
+    [Fact]
+    public void IconSymbol_Laptop24_IsValidSymbolRegular()
+    {
+        Assert.True(Enum.TryParse<Wpf.Ui.Controls.SymbolRegular>("Laptop24", out _));
+    }
 }
