@@ -334,16 +334,31 @@
                 <!-- 1. Компактная капсула -->
                 <Grid x:Name="ViewCompactNotch"
                       Margin="10,0,10,0"
-                      VerticalAlignment="Center">
+                      VerticalAlignment="Center"
+                      PreviewMouseWheel="OnCompactWheelSwitch">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <Border x:Name="CompactStatusDot"
+                    <!-- Стрелка влево (видна, когда в сжатой капсуле можно листать Музыка <-> Таймер) -->
+                    <Button x:Name="BtnCompactPrevPage"
                             Grid.Column="0"
+                            Style="{StaticResource IslandGhostIconButtonStyle}"
+                            Width="18" Height="22"
+                            Margin="0,0,4,0"
+                            Visibility="Collapsed"
+                            ToolTip="Переключить вид (влево)"
+                            Click="OnCompactSwitchPageClicked">
+                        <TextBlock Text="&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#9CA3AF" />
+                    </Button>
+
+                    <Border x:Name="CompactStatusDot"
+                            Grid.Column="1"
                             Width="7" Height="7"
                             CornerRadius="3.5"
                             Background="#3B82F6"
@@ -351,7 +366,7 @@
                             Margin="4,0,8,0" />
 
                     <Border x:Name="CompactMediaThumbBorder"
-                            Grid.Column="0"
+                            Grid.Column="1"
                             Width="22" Height="22"
                             CornerRadius="6"
                             Background="#24FFFFFF"
@@ -365,8 +380,19 @@
                         </Grid>
                     </Border>
 
-                    <TextBlock x:Name="TxtCompactStatus"
+                    <!-- Иконка компактного таймера -->
+                    <TextBlock x:Name="CompactTimerGlyph"
                                Grid.Column="1"
+                               Text="&#xE916;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="13"
+                               Foreground="#60A5FA"
+                               VerticalAlignment="Center"
+                               Margin="2,0,8,0"
+                               Visibility="Collapsed" />
+
+                    <TextBlock x:Name="TxtCompactStatus"
+                               Grid.Column="2"
                                Text="Zenith"
                                Foreground="#F3F4F6"
                                FontSize="12"
@@ -376,7 +402,7 @@
                                TextTrimming="CharacterEllipsis" />
 
                     <StackPanel x:Name="CompactMediaControls"
-                                Grid.Column="2"
+                                Grid.Column="3"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center"
                                 Margin="8,0,0,0"
@@ -403,8 +429,30 @@
                         </Button>
                     </StackPanel>
 
+                    <!-- Компактное управление таймером -->
+                    <StackPanel x:Name="CompactTimerControls"
+                                Grid.Column="3"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="8,0,0,0"
+                                Visibility="Collapsed">
+                        <Button Style="{StaticResource IslandWhitePlayButtonStyle}"
+                                Width="22" Height="22"
+                                Margin="0,0,3,0"
+                                ToolTip="Пауза / Пуск"
+                                Click="OnUserTimerToggleClicked">
+                            <TextBlock x:Name="TxtCompactTimerPlayIcon" Text="&#xE769;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#111318" />
+                        </Button>
+                        <Button Style="{StaticResource IslandGhostIconButtonStyle}"
+                                Width="22" Height="22"
+                                ToolTip="Сброс"
+                                Click="OnUserTimerResetClicked">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#D1D5DB" />
+                        </Button>
+                    </StackPanel>
+
                     <Border x:Name="CompactShelfBadge"
-                            Grid.Column="3"
+                            Grid.Column="4"
                             Background="#28FFFFFF"
                             CornerRadius="7"
                             Padding="6,1.5"
@@ -417,6 +465,18 @@
                                    FontSize="10.5"
                                    FontWeight="SemiBold" />
                     </Border>
+
+                    <!-- Стрелка вправо -->
+                    <Button x:Name="BtnCompactNextPage"
+                            Grid.Column="5"
+                            Style="{StaticResource IslandGhostIconButtonStyle}"
+                            Width="18" Height="22"
+                            Margin="4,0,0,0"
+                            Visibility="Collapsed"
+                            ToolTip="Переключить вид (вправо)"
+                            Click="OnCompactSwitchPageClicked">
+                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#9CA3AF" />
+                    </Button>
                 </Grid>
 
                 <!-- 2. Поле для сброса файлов/текста -->

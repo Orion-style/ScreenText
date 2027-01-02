@@ -173,6 +173,12 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private string? _activeDrumTag;
     private double _drumDragLastY;
     private bool _drumDragMoved;
+    private int _drumWheelDeltaH;
+    private int _drumWheelDeltaM;
+    private int _drumWheelDeltaS;
+    private long _lastDrumWheelMs;
+    private bool _compactPreferTimer;
+    private long _lastCompactWheelMs;
 
     // Active notification state
     private bool _hasActiveNotification;
@@ -514,9 +520,12 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         ApplyVisualMode(nextMode);
     }
 
+    private bool HasCompactMedia => _settings.ShowMediaControls && _mediaState.HasSession;
+    private bool HasActiveUserTimer => _isUserTimerRunning || _isUserTimerPaused;
+
     private bool ShouldKeepCompactVisibleWhenIdle()
     {
-        return _settings.ShowMediaControls && _mediaState.HasSession && _mediaState.IsPlaying;
+        return (HasCompactMedia && _mediaState.IsPlaying) || HasActiveUserTimer;
     }
 
     private static bool IsPopupMode(IslandVisualMode mode)
@@ -620,10 +629,25 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
             case IslandVisualMode.CompactIdle:
             {
-                bool hasMedia = _settings.ShowMediaControls && _mediaState.HasSession;
-                double compactWidth = hasMedia
-                    ? (_shelfService.Count > 0 ? 334.0 : 308.0)
-                    : (_shelfService.Count > 0 ? 218.0 : 192.0);
+                bool hasMedia = HasCompactMedia;
+                bool hasTimer = HasActiveUserTimer;
+                bool showTimer = hasTimer && (_compactPreferTimer || !hasMedia);
+                bool canSwitch = hasMedia && hasTimer;
+                double extraArrows = canSwitch ? 36.0 : 0.0;
+
+                double compactWidth;
+                if (showTimer)
+                {
+                    compactWidth = (_shelfService.Count > 0 ? 256.0 : 218.0) + extraArrows;
+                }
+                else if (hasMedia)
+                {
+                    compactWidth = (_shelfService.Count > 0 ? 334.0 : 308.0) + extraArrows;
+                }
+                else
+                {
+                    compactWidth = _shelfService.Count > 0 ? 218.0 : 192.0;
+                }
                 return (compactWidth, CompactPillHeight, 18.0);
             }
 
@@ -644,9 +668,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
                     return (PopupCardWidth, 120.0, 22.0);
                 }
 
-                activeView.InvalidateMeasure();
-                activeView.Measure(new Size(PopupCardWidth - 2, 460));
-                double measuredHeight = Math.Clamp(Math.Ceiling(activeView.DesiredSize.Height) + 6, 74.0, 470.0);
+                activeView.UpdateLayout();
+                activeView.Measure(new Size(PopupCardWidth - 2, double.PositiveInfinity));
+                double measuredHeight = Math.Clamp(Math.Ceiling(activeView.DesiredSize.Height) + 12, 74.0, 480.0);
                 return (PopupCardWidth, measuredHeight, 22.0);
             }
         }
@@ -673,22 +697,48 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private void UpdateNotchVisuals()
     {
         int shelfCount = _shelfService.Count;
-        bool hasMedia = _settings.ShowMediaControls && _mediaState.HasSession;
+        bool hasMedia = HasCompactMedia;
+        bool hasTimer = HasActiveUserTimer;
+        bool showTimer = !_isDraggingOver && hasTimer && (_compactPreferTimer || !hasMedia);
+        bool showMedia = !_isDraggingOver && !showTimer && hasMedia;
+        bool canSwitch = !_isDraggingOver && hasMedia && hasTimer;
+
+        BtnCompactPrevPage.Visibility = canSwitch ? Visibility.Visible : Visibility.Collapsed;
+        BtnCompactNextPage.Visibility = canSwitch ? Visibility.Visible : Visibility.Collapsed;
 
         if (_isDraggingOver)
         {
             CompactStatusDot.Visibility = Visibility.Visible;
             CompactMediaThumbBorder.Visibility = Visibility.Collapsed;
+            CompactTimerGlyph.Visibility = Visibility.Collapsed;
             CompactMediaControls.Visibility = Visibility.Collapsed;
+            CompactTimerControls.Visibility = Visibility.Collapsed;
             CompactStatusDot.Background = new SolidColorBrush(Color.FromRgb(96, 165, 250));
             TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
             TxtCompactStatus.Text = "Сбросьте ниже";
         }
-        else if (hasMedia)
+        else if (showTimer)
+        {
+            CompactStatusDot.Visibility = Visibility.Collapsed;
+            CompactMediaThumbBorder.Visibility = Visibility.Collapsed;
+            CompactTimerGlyph.Visibility = Visibility.Visible;
+            CompactMediaControls.Visibility = Visibility.Collapsed;
+            CompactTimerControls.Visibility = Visibility.Visible;
+
+            var t = _userTimerRemaining;
+            TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
+            TxtCompactStatus.Text = t.TotalHours >= 1
+                ? $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}"
+                : $"{t.Minutes:D2}:{t.Seconds:D2}";
+            TxtCompactTimerPlayIcon.Text = _isUserTimerRunning ? "\uE769" : "\uE768";
+        }
+        else if (showMedia)
         {
             CompactStatusDot.Visibility = Visibility.Collapsed;
             CompactMediaThumbBorder.Visibility = Visibility.Visible;
+            CompactTimerGlyph.Visibility = Visibility.Collapsed;
             CompactMediaControls.Visibility = Visibility.Visible;
+            CompactTimerControls.Visibility = Visibility.Collapsed;
             ImgCompactMediaThumb.Source = _mediaState.Thumbnail;
             TxtCompactPlayPauseIcon.Text = _mediaState.IsPlaying ? "\uE769" : "\uE768";
             TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Left;
@@ -700,7 +750,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         {
             CompactStatusDot.Visibility = Visibility.Visible;
             CompactMediaThumbBorder.Visibility = Visibility.Collapsed;
+            CompactTimerGlyph.Visibility = Visibility.Collapsed;
             CompactMediaControls.Visibility = Visibility.Collapsed;
+            CompactTimerControls.Visibility = Visibility.Collapsed;
             CompactStatusDot.Background = new SolidColorBrush(Color.FromRgb(59, 130, 246));
             TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
             TxtCompactStatus.Text = "Полка";
@@ -709,7 +761,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         {
             CompactStatusDot.Visibility = Visibility.Visible;
             CompactMediaThumbBorder.Visibility = Visibility.Collapsed;
+            CompactTimerGlyph.Visibility = Visibility.Collapsed;
             CompactMediaControls.Visibility = Visibility.Collapsed;
+            CompactTimerControls.Visibility = Visibility.Collapsed;
             CompactStatusDot.Background = new SolidColorBrush(Color.FromRgb(59, 130, 246));
             TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
             TxtCompactStatus.Text = "Zenith";
@@ -828,9 +882,10 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void UpdateArtWash(ImageSource? source)
     {
+        bool showCompactMedia = _currentMode == IslandVisualMode.CompactIdle && !(HasActiveUserTimer && _compactPreferTimer);
         bool musicVisible = _settings.ShowMediaControls &&
                             _mediaState.HasSession &&
-                            (_currentMode == IslandVisualMode.CompactIdle ||
+                            (showCompactMedia ||
                              (_currentMode == IslandVisualMode.ExpandedDrawer && _activeTab == IslandTab.Media));
 
         if (!musicVisible || source is not System.Windows.Media.Imaging.BitmapSource bmp)
@@ -1043,22 +1098,71 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         }
     }
 
+    private void OnCompactSwitchPageClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        ToggleCompactActivityView();
+    }
+
+    private void OnCompactWheelSwitch(object sender, MouseWheelEventArgs e)
+    {
+        if (!HasCompactMedia || !HasActiveUserTimer) return;
+        e.Handled = true;
+        long now = Environment.TickCount64;
+        if (now - _lastCompactWheelMs < 180) return;
+        _lastCompactWheelMs = now;
+        ToggleCompactActivityView();
+    }
+
+    private void ToggleCompactActivityView()
+    {
+        if (!HasCompactMedia || !HasActiveUserTimer) return;
+        _compactPreferTimer = !_compactPreferTimer;
+        UpdateNotchVisuals();
+        UpdateArtWash(_mediaState.Thumbnail);
+
+        if (_currentMode == IslandVisualMode.CompactIdle)
+        {
+            var (targetWidth, targetHeight, targetRadius) = MeasureTargetPillSize(IslandVisualMode.CompactIdle);
+            IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.34, 0.80);
+            IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.34, 0.80);
+            IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.34, 0.80);
+            AnimateContentIn(ViewCompactNotch, 130);
+        }
+    }
+
     private void OnDrumHoursWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        StepDrum("H", e.Delta > 0 ? 1 : -1);
+        HandleDrumWheel("H", ref _drumWheelDeltaH, e.Delta);
     }
 
     private void OnDrumMinutesWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        StepDrum("M", e.Delta > 0 ? 1 : -1);
+        HandleDrumWheel("M", ref _drumWheelDeltaM, e.Delta);
     }
 
     private void OnDrumSecondsWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        StepDrum("S", e.Delta > 0 ? 1 : -1);
+        HandleDrumWheel("S", ref _drumWheelDeltaS, e.Delta);
+    }
+
+    private void HandleDrumWheel(string unit, ref int accumulator, int delta)
+    {
+        accumulator += delta;
+        const int threshold = 120;
+        if (Math.Abs(accumulator) < threshold) return;
+
+        int step = accumulator > 0 ? 1 : -1;
+        accumulator %= threshold;
+
+        long now = Environment.TickCount64;
+        if (now - _lastDrumWheelMs < 45) return;
+        _lastDrumWheelMs = now;
+
+        StepDrum(unit, step);
     }
 
     private void OnDrumMouseDown(object sender, MouseButtonEventArgs e)
@@ -1213,6 +1317,18 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.36, 0.82);
             IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.36, 0.82);
             IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.36, 0.82);
+        }
+
+        if (_currentMode == IslandVisualMode.CompactIdle)
+        {
+            UpdateNotchVisuals();
+            if (visibilityChanged)
+            {
+                var (targetWidth, targetHeight, targetRadius) = MeasureTargetPillSize(IslandVisualMode.CompactIdle);
+                IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.34, 0.80);
+                IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.34, 0.80);
+                IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.34, 0.80);
+            }
         }
     }
 
