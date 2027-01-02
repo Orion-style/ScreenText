@@ -162,10 +162,17 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private Brush? _lastArtWashBrush;
 
     // Built-in quick timer state
-    private TimeSpan _userTimerDuration = TimeSpan.FromMinutes(5);
+    private int _pickerHours;
+    private int _pickerMinutes = 5;
+    private int _pickerSeconds;
     private TimeSpan _userTimerRemaining = TimeSpan.FromMinutes(5);
     private DateTime _userTimerEndUtc;
     private bool _isUserTimerRunning;
+    private bool _isUserTimerPaused;
+    private bool _isTimerPomodoroSubTab;
+    private string? _activeDrumTag;
+    private double _drumDragLastY;
+    private bool _drumDragMoved;
 
     // Active notification state
     private bool _hasActiveNotification;
@@ -222,6 +229,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         _userTimer.Tick += OnUserTimerTick;
 
         UpdateTabVisuals();
+        SelectTimerSubTab(pomodoro: false);
         UpdateUserTimerVisuals();
 
         Loaded += (_, _) =>
@@ -975,16 +983,124 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         SelectTab(IslandTab.Files);
     }
 
-    private void OnTimerPresetClicked(object sender, RoutedEventArgs e)
+    private void OnSubTimerClockClicked(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (sender is Button btn && int.TryParse(btn.Tag?.ToString(), out int minutes) && minutes > 0)
+        SelectTimerSubTab(pomodoro: false);
+    }
+
+    private void OnSubTimerPomodoroClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        SelectTimerSubTab(pomodoro: true);
+    }
+
+    private void SelectTimerSubTab(bool pomodoro)
+    {
+        _isTimerPomodoroSubTab = pomodoro;
+        TimerClockPanel.Visibility = pomodoro ? Visibility.Collapsed : Visibility.Visible;
+        TimerClockActions.Visibility = pomodoro ? Visibility.Collapsed : Visibility.Visible;
+        TimerPomodoroPanel.Visibility = pomodoro ? Visibility.Visible : Visibility.Collapsed;
+
+        StyleTabButton(BtnSubTimerClock, !pomodoro);
+        StyleTabButton(BtnSubTimerPomodoro, pomodoro);
+
+        if (_currentMode == IslandVisualMode.ExpandedDrawer && _activeTab == IslandTab.Timer)
         {
-            _isUserTimerRunning = false;
-            _userTimer.Stop();
-            _userTimerDuration = TimeSpan.FromMinutes(minutes);
-            _userTimerRemaining = _userTimerDuration;
-            UpdateUserTimerVisuals();
+            var (targetWidth, targetHeight, targetRadius) = MeasureTargetPillSize(IslandVisualMode.ExpandedDrawer);
+            IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.34, 0.82);
+            IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.34, 0.82);
+            IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.34, 0.82);
+        }
+    }
+
+    private void StepDrum(string unit, int delta)
+    {
+        switch (unit)
+        {
+            case "H":
+                _pickerHours = (_pickerHours + delta + 24) % 24;
+                break;
+            case "M":
+                _pickerMinutes = (_pickerMinutes + delta + 60) % 60;
+                break;
+            case "S":
+                _pickerSeconds = (_pickerSeconds + delta + 60) % 60;
+                break;
+        }
+        UpdateUserTimerVisuals();
+    }
+
+    private void OnDrumHoursWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        StepDrum("H", e.Delta > 0 ? 1 : -1);
+    }
+
+    private void OnDrumMinutesWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        StepDrum("M", e.Delta > 0 ? 1 : -1);
+    }
+
+    private void OnDrumSecondsWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        StepDrum("S", e.Delta > 0 ? 1 : -1);
+    }
+
+    private void OnDrumMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Border b && b.Tag is string tag)
+        {
+            _activeDrumTag = tag;
+            _drumDragLastY = e.GetPosition(b).Y;
+            _drumDragMoved = false;
+            b.CaptureMouse();
+        }
+    }
+
+    private void OnDrumMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_activeDrumTag == null || sender is not Border b || !b.IsMouseCaptured) return;
+        double currentY = e.GetPosition(b).Y;
+        double dy = currentY - _drumDragLastY;
+        const double stepPx = 14.0;
+        if (Math.Abs(dy) >= stepPx)
+        {
+            int steps = (int)(dy / stepPx);
+            _drumDragLastY += steps * stepPx;
+            _drumDragMoved = true;
+            // Dragging up decreases Y (scrolls drum forward = +1), dragging down increases Y (-1)
+            StepDrum(_activeDrumTag, -steps);
+        }
+    }
+
+    private void OnDrumMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is Border b && b.IsMouseCaptured)
+        {
+            b.ReleaseMouseCapture();
+        }
+        if (_drumDragMoved)
+        {
+            e.Handled = true;
+        }
+        _activeDrumTag = null;
+        _drumDragMoved = false;
+    }
+
+    private void OnDrumStepClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_drumDragMoved) return;
+        if (sender is FrameworkElement fe && fe.Tag is string spec)
+        {
+            var parts = spec.Split(':');
+            if (parts.Length == 2 && int.TryParse(parts[1], out int delta))
+            {
+                e.Handled = true;
+                StepDrum(parts[0], delta);
+            }
         }
     }
 
@@ -996,16 +1112,23 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             _userTimerRemaining = _userTimerEndUtc - DateTime.UtcNow;
             if (_userTimerRemaining < TimeSpan.Zero) _userTimerRemaining = TimeSpan.Zero;
             _isUserTimerRunning = false;
+            _isUserTimerPaused = true;
             _userTimer.Stop();
         }
         else
         {
-            if (_userTimerRemaining <= TimeSpan.Zero)
+            if (!_isUserTimerPaused)
             {
-                _userTimerRemaining = _userTimerDuration;
+                _userTimerRemaining = new TimeSpan(_pickerHours, _pickerMinutes, _pickerSeconds);
+                if (_userTimerRemaining <= TimeSpan.Zero)
+                {
+                    return;
+                }
             }
+
             _userTimerEndUtc = DateTime.UtcNow.Add(_userTimerRemaining);
             _isUserTimerRunning = true;
+            _isUserTimerPaused = false;
             _userTimer.Start();
         }
         UpdateUserTimerVisuals();
@@ -1015,8 +1138,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     {
         e.Handled = true;
         _isUserTimerRunning = false;
+        _isUserTimerPaused = false;
         _userTimer.Stop();
-        _userTimerRemaining = _userTimerDuration;
+        _userTimerRemaining = new TimeSpan(_pickerHours, _pickerMinutes, _pickerSeconds);
         UpdateUserTimerVisuals();
     }
 
@@ -1032,8 +1156,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         if (remaining <= TimeSpan.Zero)
         {
             _isUserTimerRunning = false;
+            _isUserTimerPaused = false;
             _userTimer.Stop();
-            _userTimerRemaining = TimeSpan.Zero;
+            _userTimerRemaining = new TimeSpan(_pickerHours, _pickerMinutes, _pickerSeconds);
             UpdateUserTimerVisuals();
             ShowNotification("Время вышло!", "Таймер", ToastNotificationType.Success, 6);
             return;
@@ -1045,12 +1170,27 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void UpdateUserTimerVisuals()
     {
+        TxtHourPrev.Text = ((_pickerHours + 23) % 24).ToString("D2");
+        TxtHourCurr.Text = _pickerHours.ToString("D2");
+        TxtHourNext.Text = ((_pickerHours + 1) % 24).ToString("D2");
+
+        TxtMinPrev.Text = ((_pickerMinutes + 59) % 60).ToString("D2");
+        TxtMinCurr.Text = _pickerMinutes.ToString("D2");
+        TxtMinNext.Text = ((_pickerMinutes + 1) % 60).ToString("D2");
+
+        TxtSecPrev.Text = ((_pickerSeconds + 59) % 60).ToString("D2");
+        TxtSecCurr.Text = _pickerSeconds.ToString("D2");
+        TxtSecNext.Text = ((_pickerSeconds + 1) % 60).ToString("D2");
+
+        bool showRunning = _isUserTimerRunning || _isUserTimerPaused;
+        TimerPickerGrid.Visibility = showRunning ? Visibility.Collapsed : Visibility.Visible;
+        TimerRunningPanel.Visibility = showRunning ? Visibility.Visible : Visibility.Collapsed;
+        BtnUserTimerReset.Visibility = showRunning ? Visibility.Visible : Visibility.Collapsed;
+
         var display = _userTimerRemaining;
-        TxtUserTimerDisplay.Text = display.TotalHours >= 1
-            ? $"{(int)display.TotalHours:D2}:{display.Minutes:D2}:{display.Seconds:D2}"
-            : $"{display.Minutes:D2}:{display.Seconds:D2}";
-        TxtUserTimerStatus.Text = _isUserTimerRunning ? "Идёт отсчёт..." : "Быстрый таймер";
-        BtnUserTimerToggle.Content = _isUserTimerRunning ? "Пауза" : "Старт";
+        TxtUserTimerDisplay.Text = $"{(int)display.TotalHours:D2}:{display.Minutes:D2}:{display.Seconds:D2}";
+        TxtUserTimerStatus.Text = _isUserTimerRunning ? "Идёт отсчёт..." : "Пауза";
+        BtnUserTimerToggle.Content = _isUserTimerRunning ? "Пауза" : "Пуск";
     }
 
     #region Notification & Countdown Timers
