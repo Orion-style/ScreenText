@@ -50,7 +50,7 @@ public sealed class DynamicIslandModule : BaseFeatureModule, INextSessionCountdo
     }
 
     public override string Id => ModuleId;
-    public override string Name => "Островок (Dynamic Island)";
+    public override string Name => "Островок";
     public override string Description => "Анимированный островок сверху экрана: уведомления приложения, таймер следующего сеанса, плеер и полка буфера обмена.";
 
     public DynamicIslandSettings Settings => _settingsService.Current.DynamicIsland;

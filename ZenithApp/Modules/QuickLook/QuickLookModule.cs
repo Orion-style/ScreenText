@@ -27,7 +27,7 @@ public sealed class QuickLookModule : BaseFeatureModule
     }
 
     public override string Id => ModuleId;
-    public override string Name => "Quick Look (просмотр по Пробелу)";
+    public override string Name => "Quick Look";
     public override string Description => "Мгновенный предпросмотр изображений, PDF, аудио, видео и текстовых файлов по нажатию пробела в Проводнике или на Рабочем столе.";
 
     public QuickLookSettings Settings => _settingsService.Current.QuickLook;
