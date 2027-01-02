@@ -27,8 +27,26 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         ExpandedDrawer
     }
 
+    private const double CanvasWidth = 480.0;
+    private const double CanvasHeight = 520.0;
     private const double PopupCardWidth = 416.0;
-    private const double ExpandedWindowWidth = 424.0;
+    private const double CompactPillHeight = 36.0;
+
+    public static readonly DependencyProperty PillRadiusProperty = DependencyProperty.Register(
+        nameof(PillRadius),
+        typeof(double),
+        typeof(DynamicIslandWindow),
+        new PropertyMetadata(18.0, (d, e) =>
+        {
+            var w = (DynamicIslandWindow)d;
+            w.PillContainer.CornerRadius = new CornerRadius(Math.Max(0, (double)e.NewValue));
+        }));
+
+    public double PillRadius
+    {
+        get => (double)GetValue(PillRadiusProperty);
+        set => SetValue(PillRadiusProperty, value);
+    }
 
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
@@ -128,7 +146,6 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private bool _isDraggingOut;
     private bool _isDrawerPinned;
     private bool _isHiddenByFullscreen;
-    private int _animationGeneration;
 
     // Active notification state
     private bool _hasActiveNotification;
@@ -178,10 +195,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         _fullscreenCheckTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _fullscreenCheckTimer.Tick += OnFullscreenCheckTick;
 
-        UpdateNotchGeometryForMode(_currentMode);
-
         Loaded += (_, _) =>
         {
+            PositionCanvasWindow();
             TransitionToBestIdleOrActiveMode();
             _fullscreenCheckTimer.Start();
         };
@@ -209,6 +225,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
                 _isHiddenByFullscreen = false;
                 Visibility = Visibility.Visible;
             }
+            PositionCanvasWindow();
             UpdateMediaVisuals();
             TransitionToBestIdleOrActiveMode();
         });
@@ -318,6 +335,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
             AnimateNotifProgressBar(duration);
             _notificationTimer.Start();
+            TriggerDroplet(0.85);
 
             TransitionToBestIdleOrActiveMode();
         });
@@ -373,6 +391,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             UpdateCountdownVisuals(0);
             _countdownStopwatch.Restart();
             _countdownTimer.Start();
+            TriggerDroplet(0.85);
 
             TransitionToBestIdleOrActiveMode();
         });
@@ -405,6 +424,11 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             _countdownTimer.Stop();
             _fullscreenCheckTimer.Stop();
             FinishActiveCountdown(NextSessionCountdownOutcome.Cancelled);
+
+            IslandSprings.StopAllFor(PillContainer);
+            IslandSprings.StopAllFor(PillScale);
+            IslandSprings.StopAllFor(this);
+            IslandSprings.StopAllFor(PillSheen);
 
             Close();
         });
@@ -463,190 +487,125 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         bool modeChanged = _currentMode != mode;
         _currentMode = mode;
 
-        // Верхний трапециевидный выступ /----\ не меняет форму при появлении карточки снизу
-        var (notchWidth, notchHeight, slope) = UpdateNotchGeometryForMode(mode);
+        PositionCanvasWindow();
         UpdateNotchVisuals();
 
-        // Невидимый мостик 1/255 alpha только во время перетаскивания, чтобы зазор между холмиком и полем сброса не мигал DragLeave
+        // Невидимый мостик 1/255 alpha только во время перетаскивания, чтобы зазор не мигал DragLeave
         RootGrid.Background = _isDraggingOver ? DragHitBridgeBrush : null;
 
-        if (!isPopup)
-        {
-            if (wasPopup && PopupCardBorder.Visibility == Visibility.Visible)
-            {
-                AnimatePopupCardOut(notchWidth, notchHeight);
-            }
-            else
-            {
-                HideAllPopupViews();
-                PopupCardBorder.Visibility = Visibility.Collapsed;
-                SetWindowBoundsAndCenter(notchWidth, notchHeight);
-            }
-            return;
-        }
-
-        // Показываем нужную карточку под трапециевидным выступом
-        int gen = ++_animationGeneration;
-
+        ViewHiddenNotch.Visibility = mode == IslandVisualMode.HiddenNotch ? Visibility.Visible : Visibility.Collapsed;
+        ViewCompactNotch.Visibility = mode == IslandVisualMode.CompactIdle ? Visibility.Visible : Visibility.Collapsed;
         ViewDropTarget.Visibility = mode == IslandVisualMode.DropTarget ? Visibility.Visible : Visibility.Collapsed;
         ViewNotification.Visibility = mode == IslandVisualMode.Notification ? Visibility.Visible : Visibility.Collapsed;
         ViewCountdown.Visibility = mode == IslandVisualMode.Countdown ? Visibility.Visible : Visibility.Collapsed;
         ViewExpandedDrawer.Visibility = mode == IslandVisualMode.ExpandedDrawer ? Visibility.Visible : Visibility.Collapsed;
 
-        // Для зоны сброса делаем фон чуть более прозрачным, как стеклянная плашка
-        PopupCardBorder.Background = mode == IslandVisualMode.DropTarget
-            ? new SolidColorBrush(Color.FromArgb(196, 17, 23, 36))
-            : new SolidColorBrush(Color.FromArgb(224, 18, 21, 30));
-        PopupCardBorder.BorderBrush = mode == IslandVisualMode.DropTarget
-            ? new SolidColorBrush(Color.FromArgb(160, 96, 165, 250))
-            : new SolidColorBrush(Color.FromArgb(54, 255, 255, 255));
+        // Стеклянный материал капсулы в стиле WinOrbit
+        PillContainer.Background = mode == IslandVisualMode.DropTarget
+            ? new SolidColorBrush(Color.FromArgb(224, 14, 22, 38))
+            : new SolidColorBrush(Color.FromArgb(236, 13, 16, 23));
+        PillContainer.BorderBrush = mode == IslandVisualMode.DropTarget
+            ? new SolidColorBrush(Color.FromArgb(170, 96, 165, 250))
+            : new SolidColorBrush(Color.FromArgb(66, 255, 255, 255));
+        PillContainer.Cursor = isPopup && mode != IslandVisualMode.Notification ? Cursors.Arrow : Cursors.Hand;
 
-        PopupCardBorder.Visibility = Visibility.Visible;
-        PopupCardBorder.Width = mode == IslandVisualMode.DropTarget ? 360.0 : PopupCardWidth;
+        var (targetWidth, targetHeight, targetRadius) = MeasureTargetPillSize(mode);
 
-        // Измеряем целевую высоту карточки один раз, без дёрганий SizeToContent на каждом кадре
-        PopupCardBorder.InvalidateMeasure();
-        PopupCardBorder.Measure(new Size(PopupCardBorder.Width, 560));
-        double cardHeight = Math.Ceiling(PopupCardBorder.DesiredSize.Height);
-        double targetWindowWidth = Math.Max(ExpandedWindowWidth, notchWidth);
-        double targetWindowHeight = notchHeight + cardHeight + 4;
-
-        SetWindowBoundsAndCenter(targetWindowWidth, targetWindowHeight);
-
-        if (!wasPopup || modeChanged)
+        if (isPopup)
         {
-            AnimatePopupCardIn(gen);
+            IslandSprings.Scale(PillScale, 1.0, 0.34, 0.8);
+            IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.40, 0.78);
+            IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.40, 0.78);
+            IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.40, 0.78);
+
+            if (!wasPopup || modeChanged)
+            {
+                FrameworkElement? activeView = mode switch
+                {
+                    IslandVisualMode.DropTarget => ViewDropTarget,
+                    IslandVisualMode.Notification => ViewNotification,
+                    IslandVisualMode.Countdown => ViewCountdown,
+                    IslandVisualMode.ExpandedDrawer => ViewExpandedDrawer,
+                    _ => null
+                };
+                if (activeView != null)
+                {
+                    AnimateContentIn(activeView);
+                }
+            }
         }
         else
         {
-            PopupCardBorder.BeginAnimation(OpacityProperty, null);
-            PopupTranslateTransform.BeginAnimation(TranslateTransform.YProperty, null);
-            PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-            PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            PopupCardBorder.Opacity = 1.0;
-            PopupTranslateTransform.Y = 0;
-            PopupScaleTransform.ScaleX = 1.0;
-            PopupScaleTransform.ScaleY = 1.0;
+            double closeDampW = IslandSprings.Within(0.84, PillContainer.Width - targetWidth, targetWidth / 5.0);
+            double closeDampH = IslandSprings.Within(0.86, PillContainer.Height - targetHeight, targetHeight / 4.0);
+
+            IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.34, closeDampW);
+            IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.34, closeDampH);
+            IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.34, 0.86);
+
+            if (wasPopup || modeChanged)
+            {
+                FrameworkElement compactView = mode == IslandVisualMode.HiddenNotch ? ViewHiddenNotch : ViewCompactNotch;
+                AnimateContentIn(compactView, 140);
+            }
         }
     }
 
-    private (double Width, double Height, double Slope) UpdateNotchGeometryForMode(IslandVisualMode mode)
+    private (double Width, double Height, double Radius) MeasureTargetPillSize(IslandVisualMode mode)
     {
-        double width;
-        double height;
-        double slope;
+        switch (mode)
+        {
+            case IslandVisualMode.HiddenNotch:
+                return (108.0, 8.0, 4.0);
 
-        if (mode == IslandVisualMode.HiddenNotch)
-        {
-            width = 116;
-            height = 9;
-            slope = 6;
-            ViewHiddenNotch.Visibility = Visibility.Visible;
-            ViewCompactNotch.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            height = 28;
-            slope = 15;
-            if (_settings.ShowMediaControls && _mediaState.HasSession)
+            case IslandVisualMode.CompactIdle:
             {
-                width = 250;
-            }
-            else if (_shelfService.Count > 0)
-            {
-                width = 212;
-            }
-            else
-            {
-                width = 186;
+                double compactWidth = _settings.ShowMediaControls && _mediaState.HasSession
+                    ? 254.0
+                    : _shelfService.Count > 0 ? 218.0 : 192.0;
+                return (compactWidth, CompactPillHeight, 18.0);
             }
 
-            ViewHiddenNotch.Visibility = Visibility.Collapsed;
-            ViewCompactNotch.Visibility = Visibility.Visible;
+            case IslandVisualMode.DropTarget:
+                return (360.0, 118.0, 22.0);
+
+            default:
+            {
+                FrameworkElement? activeView = mode switch
+                {
+                    IslandVisualMode.Notification => ViewNotification,
+                    IslandVisualMode.Countdown => ViewCountdown,
+                    IslandVisualMode.ExpandedDrawer => ViewExpandedDrawer,
+                    _ => null
+                };
+                if (activeView == null)
+                {
+                    return (PopupCardWidth, 120.0, 22.0);
+                }
+
+                activeView.Measure(new Size(PopupCardWidth - 2, 460));
+                double measuredHeight = Math.Clamp(Math.Ceiling(activeView.DesiredSize.Height) + 2, 74.0, 460.0);
+                return (PopupCardWidth, measuredHeight, 22.0);
+            }
         }
-
-        NotchHost.Width = width;
-        NotchHost.Height = height;
-
-        // Чёткая трапеция /----\ (перевёрнутая от верхней границы экрана вниз: \____/)
-        var fillGeom = new StreamGeometry();
-        using (var ctx = fillGeom.Open())
-        {
-            ctx.BeginFigure(new Point(0, 0), isFilled: true, isClosed: true);
-            ctx.LineTo(new Point(width, 0), isStroked: false, isSmoothJoin: false);
-            ctx.LineTo(new Point(width - slope, height), isStroked: false, isSmoothJoin: false);
-            ctx.LineTo(new Point(slope, height), isStroked: false, isSmoothJoin: false);
-        }
-        fillGeom.Freeze();
-        NotchFillPath.Data = fillGeom;
-
-        // Обводка только боковых граней и нижней площадки (верхняя граница прилегает к краю экрана)
-        var strokeGeom = new StreamGeometry();
-        using (var ctx = strokeGeom.Open())
-        {
-            ctx.BeginFigure(new Point(0.5, 0), isFilled: false, isClosed: false);
-            ctx.LineTo(new Point(slope, height - 0.5), isStroked: true, isSmoothJoin: false);
-            ctx.LineTo(new Point(width - slope, height - 0.5), isStroked: true, isSmoothJoin: false);
-            ctx.LineTo(new Point(width - 0.5, 0), isStroked: true, isSmoothJoin: false);
-        }
-        strokeGeom.Freeze();
-        NotchStrokePath.Data = strokeGeom;
-
-        return (width, height, slope);
     }
 
-    private void AnimatePopupCardIn(int generation)
+    private void AnimateContentIn(FrameworkElement element, int durationMs = 190)
     {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var duration = TimeSpan.FromMilliseconds(210);
-
-        PopupCardBorder.BeginAnimation(OpacityProperty, null);
-        PopupTranslateTransform.BeginAnimation(TranslateTransform.YProperty, null);
-        PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-        PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-
-        PopupCardBorder.Opacity = 0.0;
-        PopupTranslateTransform.Y = -10.0;
-        PopupScaleTransform.ScaleX = 0.96;
-        PopupScaleTransform.ScaleY = 0.92;
-
-        PopupCardBorder.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, duration) { EasingFunction = ease });
-        PopupTranslateTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10.0, 0.0, duration) { EasingFunction = ease });
-        PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, 1.0, duration) { EasingFunction = ease });
-        PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.92, 1.0, duration) { EasingFunction = ease });
-    }
-
-    private void AnimatePopupCardOut(double targetNotchWidth, double targetNotchHeight)
-    {
-        int gen = ++_animationGeneration;
-        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
-        var duration = TimeSpan.FromMilliseconds(150);
-
-        var fadeOut = new DoubleAnimation(PopupCardBorder.Opacity, 0.0, duration) { EasingFunction = ease };
-        fadeOut.Completed += (_, _) =>
+        element.BeginAnimation(OpacityProperty, null);
+        element.Opacity = 0.0;
+        var anim = new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(durationMs))
         {
-            if (_isClosing || gen != _animationGeneration || IsPopupMode(_currentMode))
-            {
-                return;
-            }
-
-            HideAllPopupViews();
-            PopupCardBorder.Visibility = Visibility.Collapsed;
-            SetWindowBoundsAndCenter(targetNotchWidth, targetNotchHeight);
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
-
-        PopupCardBorder.BeginAnimation(OpacityProperty, fadeOut);
-        PopupTranslateTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0.0, -8.0, duration) { EasingFunction = ease });
-        PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.0, 0.96, duration) { EasingFunction = ease });
-        PopupScaleTransform.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.0, 0.92, duration) { EasingFunction = ease });
+        element.BeginAnimation(OpacityProperty, anim);
     }
 
-    private void HideAllPopupViews()
+    private void TriggerDroplet(double strength)
     {
-        ViewDropTarget.Visibility = Visibility.Collapsed;
-        ViewNotification.Visibility = Visibility.Collapsed;
-        ViewCountdown.Visibility = Visibility.Collapsed;
-        ViewExpandedDrawer.Visibility = Visibility.Collapsed;
+        if (IsPopupMode(_currentMode)) return;
+        IslandSprings.Kick(PillScale, ScaleTransform.ScaleYProperty, 0.75 * strength, 1.0, 0.34, 0.60);
+        IslandSprings.Kick(PillScale, ScaleTransform.ScaleXProperty, -0.20 * strength, 1.0, 0.34, 0.68);
     }
 
     private void UpdateNotchVisuals()
@@ -838,11 +797,23 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         {
             TransitionToBestIdleOrActiveMode();
         }
+        else if (!IsPopupMode(_currentMode))
+        {
+            IslandSprings.Scale(PillScale, 1.035, 0.28, 0.72);
+        }
+
+        IslandSprings.To(PillSheen, OpacityProperty, 0.85, 0.22, IslandSprings.Smooth);
     }
 
     private void OnWindowMouseLeave(object sender, MouseEventArgs e)
     {
         _isPointerInside = false;
+
+        IslandSprings.To(PillSheen, OpacityProperty, 0.0, 0.36, IslandSprings.Smooth);
+        if (!IsPopupMode(_currentMode))
+        {
+            IslandSprings.Scale(PillScale, 1.0, 0.32, 0.76);
+        }
 
         if (_hasActiveNotification)
         {
@@ -859,6 +830,25 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         else if (_currentMode == IslandVisualMode.CompactIdle && _settings.AutoHideWhenIdle)
         {
             TransitionToBestIdleOrActiveMode();
+        }
+    }
+
+    private void OnPillMouseMove(object sender, MouseEventArgs e)
+    {
+        if (PillContainer.ActualWidth < 1 || PillContainer.ActualHeight < 1) return;
+        var pos = e.GetPosition(PillContainer);
+        var focus = new Point(
+            Math.Clamp(pos.X / PillContainer.ActualWidth, 0.0, 1.0),
+            Math.Clamp(pos.Y / PillContainer.ActualHeight, 0.0, 1.0));
+        PillSheenBrush.Center = focus;
+        PillSheenBrush.GradientOrigin = focus;
+    }
+
+    private void OnPillMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!IsPopupMode(_currentMode))
+        {
+            IslandSprings.Scale(PillScale, 0.97, 0.16, 0.85);
         }
     }
 
@@ -1255,11 +1245,10 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     #region Positioning & Fullscreen Guard
 
-    private void SetWindowBoundsAndCenter(double dipWidth, double dipHeight)
+    private void PositionCanvasWindow()
     {
-        Width = dipWidth;
-        Height = dipHeight;
-        UpdateLayout();
+        Width = CanvasWidth;
+        Height = CanvasHeight;
 
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == nint.Zero) return;
@@ -1276,10 +1265,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
         double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
 
-        int physicalWidth = (int)Math.Round(dipWidth * scaleX);
-        int topOffsetDip = _currentMode == IslandVisualMode.HiddenNotch
-            ? 0
-            : Math.Clamp(_settings.TopMarginPx, 0, 24);
+        int physicalWidth = (int)Math.Round(CanvasWidth * scaleX);
+        int topOffsetDip = Math.Clamp(_settings.TopMarginPx, 0, 24);
         int topMargin = (int)Math.Round(topOffsetDip * scaleY);
 
         int monitorWidth = workArea.Right - workArea.Left;

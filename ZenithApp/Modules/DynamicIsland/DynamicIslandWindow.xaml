@@ -11,14 +11,13 @@
         AllowDrop="True"
         SizeToContent="Manual"
         ResizeMode="NoResize"
-        Width="220"
-        Height="28"
+        Width="480"
+        Height="520"
+        UseLayoutRounding="True"
         PreviewDragEnter="OnWindowDragEnter"
         PreviewDragOver="OnWindowDragOver"
         PreviewDragLeave="OnWindowDragLeave"
-        PreviewDrop="OnWindowDrop"
-        MouseEnter="OnWindowMouseEnter"
-        MouseLeave="OnWindowMouseLeave">
+        PreviewDrop="OnWindowDrop">
 
     <Window.Resources>
         <Style x:Key="IslandIconButtonStyle" TargetType="Button">
@@ -34,7 +33,7 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="BtnBorder"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="8"
+                                CornerRadius="9"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
@@ -104,125 +103,153 @@
     </Window.Resources>
 
     <Grid x:Name="RootGrid" Background="{x:Null}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- Верхний трапециевидный выступ-холмик \____/ с чёткими углами -->
-        <Grid x:Name="NotchHost"
-              Grid.Row="0"
-              Width="220"
-              Height="28"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Top"
-              Cursor="Hand"
-              MouseLeftButtonUp="OnNotchMouseLeftButtonUp">
-
-            <!-- Заливка трапеции (без DropShadowEffect — без серых артефактов) -->
-            <Path x:Name="NotchFillPath"
-                  Fill="#F2101218"
-                  SnapsToDevicePixels="True" />
-
-            <!-- Чёткая контурная обводка боковых и нижней граней -->
-            <Path x:Name="NotchStrokePath"
-                  Stroke="#3DFFFFFF"
-                  StrokeThickness="1"
-                  StrokeLineJoin="Miter"
-                  SnapsToDevicePixels="True" />
-
-            <!-- Тонкая полоска при авто-скрытии -->
-            <Grid x:Name="ViewHiddenNotch" Visibility="Collapsed">
-                <Border Background="#77FFFFFF"
-                        CornerRadius="1.5"
-                        Width="44"
-                        Height="2.5"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Контент компактного выступа -->
-            <Grid x:Name="ViewCompactNotch"
-                  Margin="22,0,22,1"
-                  VerticalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <Border x:Name="CompactStatusDot"
-                        Grid.Column="0"
-                        Width="7" Height="7"
-                        CornerRadius="3.5"
-                        Background="#3B82F6"
-                        VerticalAlignment="Center"
-                        Margin="0,0,7,0" />
-
-                <TextBlock x:Name="TxtCompactStatus"
-                           Grid.Column="1"
-                           Text="Zenith"
-                           Foreground="#F3F4F6"
-                           FontSize="11.5"
-                           FontWeight="SemiBold"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
-
-                <Border x:Name="CompactShelfBadge"
-                        Grid.Column="2"
-                        Background="#28FFFFFF"
-                        CornerRadius="6"
-                        Padding="6,1"
-                        Margin="7,0,0,0"
-                        VerticalAlignment="Center"
-                        Visibility="Collapsed">
-                    <TextBlock x:Name="TxtCompactShelfCount"
-                               Text="0"
-                               Foreground="#93C5FD"
-                               FontSize="10.5"
-                               FontWeight="SemiBold" />
-                </Border>
-            </Grid>
-        </Grid>
-
-        <!-- Отдельная полупрозрачная карточка со скруглёнными углами под островком -->
-        <Border x:Name="PopupCardBorder"
-                Grid.Row="1"
-                Width="416"
-                Margin="0,8,0,0"
+        <!-- Внешняя мягкая тень, повторяющая размер и скругление капсулы (не размывает контент внутри) -->
+        <Border x:Name="PillShadowBorder"
+                UseLayoutRounding="False"
+                IsHitTestVisible="False"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
+                Margin="0,10,0,0"
+                Width="{Binding Width, ElementName=PillContainer}"
+                Height="{Binding Height, ElementName=PillContainer}"
+                CornerRadius="{Binding CornerRadius, ElementName=PillContainer}"
+                Background="#A6000000"
+                RenderTransformOrigin="0.5,0"
+                RenderTransform="{Binding RenderTransform, ElementName=PillContainer}">
+            <Border.Effect>
+                <BlurEffect Radius="20" RenderingBias="Performance" />
+            </Border.Effect>
+        </Border>
+
+        <!-- Единая плавающая стеклянная капсула в стиле WinOrbit -->
+        <Border x:Name="PillContainer"
+                UseLayoutRounding="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,10,0,0"
+                Width="192"
+                Height="36"
                 CornerRadius="18"
-                Background="#D912151E"
-                BorderBrush="#36FFFFFF"
+                Background="#EB0D1017"
+                BorderBrush="#42FFFFFF"
                 BorderThickness="1"
                 ClipToBounds="True"
-                SnapsToDevicePixels="True"
-                Visibility="Collapsed"
-                Opacity="0"
-                RenderTransformOrigin="0.5,0">
+                Cursor="Hand"
+                RenderTransformOrigin="0.5,0"
+                MouseEnter="OnWindowMouseEnter"
+                MouseLeave="OnWindowMouseLeave"
+                MouseMove="OnPillMouseMove"
+                MouseLeftButtonDown="OnPillMouseLeftButtonDown"
+                MouseLeftButtonUp="OnNotchMouseLeftButtonUp">
             <Border.RenderTransform>
                 <TransformGroup>
-                    <ScaleTransform x:Name="PopupScaleTransform" ScaleX="0.96" ScaleY="0.92" />
-                    <TranslateTransform x:Name="PopupTranslateTransform" Y="-10" />
+                    <ScaleTransform x:Name="PillScale" ScaleX="1" ScaleY="1" />
+                    <TranslateTransform x:Name="PillShift" />
                 </TransformGroup>
             </Border.RenderTransform>
 
             <Grid>
-                <!-- 1. Полупрозрачное поле для сброса файлов/текста (не деформирует верхний выступ) -->
+                <!-- Верхний стеклянный блик (Liquid Glass highlight) -->
+                <Border x:Name="PillHighlight"
+                        IsHitTestVisible="False"
+                        CornerRadius="{Binding CornerRadius, ElementName=PillContainer}">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                            <GradientStop Color="#26FFFFFF" Offset="0" />
+                            <GradientStop Color="#08FFFFFF" Offset="0.45" />
+                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+
+                <!-- Подсветка по краю, следующая за курсором -->
+                <Border x:Name="PillSheen"
+                        IsHitTestVisible="False"
+                        Opacity="0"
+                        CornerRadius="{Binding CornerRadius, ElementName=PillContainer}">
+                    <Border.Background>
+                        <RadialGradientBrush x:Name="PillSheenBrush" RadiusX="0.38" RadiusY="0.9" Center="0.5,0.25" GradientOrigin="0.5,0.25">
+                            <GradientStop Color="#38FFFFFF" Offset="0" />
+                            <GradientStop Color="#0EFFFFFF" Offset="0.55" />
+                            <GradientStop Color="#00FFFFFF" Offset="1" />
+                        </RadialGradientBrush>
+                    </Border.Background>
+                </Border>
+
+                <!-- Внутренняя тонкая стеклянная грань -->
+                <Border IsHitTestVisible="False"
+                        CornerRadius="{Binding CornerRadius, ElementName=PillContainer}"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="1"
+                        Margin="1" />
+
+                <!-- 0. Тонкая полоска при авто-скрытии -->
+                <Grid x:Name="ViewHiddenNotch" Visibility="Collapsed">
+                    <Border Background="#99FFFFFF"
+                            CornerRadius="1.5"
+                            Width="46"
+                            Height="3"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- 1. Компактная капсула -->
+                <Grid x:Name="ViewCompactNotch"
+                      Margin="14,0,14,0"
+                      VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border x:Name="CompactStatusDot"
+                            Grid.Column="0"
+                            Width="7" Height="7"
+                            CornerRadius="3.5"
+                            Background="#3B82F6"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0" />
+
+                    <TextBlock x:Name="TxtCompactStatus"
+                               Grid.Column="1"
+                               Text="Zenith"
+                               Foreground="#F3F4F6"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+
+                    <Border x:Name="CompactShelfBadge"
+                            Grid.Column="2"
+                            Background="#28FFFFFF"
+                            CornerRadius="7"
+                            Padding="6,1.5"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="TxtCompactShelfCount"
+                                   Text="0"
+                                   Foreground="#93C5FD"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold" />
+                    </Border>
+                </Grid>
+
+                <!-- 2. Поле для сброса файлов/текста -->
                 <Grid x:Name="ViewDropTarget"
                       Visibility="Collapsed"
-                      Margin="10">
-                    <Rectangle RadiusX="13"
-                               RadiusY="13"
+                      Margin="12">
+                    <Rectangle RadiusX="14"
+                               RadiusY="14"
                                Fill="#1C3B82F6"
                                Stroke="#9960A5FA"
                                StrokeThickness="1.5"
                                StrokeDashArray="4 3" />
                     <StackPanel VerticalAlignment="Center"
                                 HorizontalAlignment="Center"
-                                Margin="14,16">
+                                Margin="14,18">
                         <TextBlock Text="⬇  Отпустите, чтобы сохранить в островок"
                                    Foreground="#EFF6FF"
                                    FontSize="13"
@@ -236,14 +263,14 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 2. Уведомление приложения -->
+                <!-- 3. Уведомление приложения -->
                 <Grid x:Name="ViewNotification" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="3" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0" Margin="14,12,12,11">
+                    <Grid Grid.Row="0" Margin="15,13,13,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -252,8 +279,8 @@
 
                         <Border x:Name="NotifIconBadge"
                                 Grid.Column="0"
-                                Width="30" Height="30"
-                                CornerRadius="15"
+                                Width="32" Height="32"
+                                CornerRadius="16"
                                 Background="#2610B981"
                                 BorderBrush="#10B981"
                                 BorderThickness="1.3"
@@ -304,14 +331,14 @@
                     </Border>
                 </Grid>
 
-                <!-- 3. Таймер NextSession -->
+                <!-- 4. Таймер NextSession -->
                 <Grid x:Name="ViewCountdown" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
                         <RowDefinition Height="3" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0" Margin="14,12,14,11">
+                    <Grid Grid.Row="0" Margin="15,13,15,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -377,8 +404,8 @@
                     </Border>
                 </Grid>
 
-                <!-- 4. Развёрнутый ящик: Медиа + Полка буфера обмена -->
-                <StackPanel x:Name="ViewExpandedDrawer" Visibility="Collapsed" Margin="14,12,14,13">
+                <!-- 5. Развёрнутый ящик: Медиа + Полка буфера обмена -->
+                <StackPanel x:Name="ViewExpandedDrawer" Visibility="Collapsed" Margin="15,13,15,14">
                     <!-- Шапка -->
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
