@@ -999,7 +999,6 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     {
         _isTimerPomodoroSubTab = pomodoro;
         TimerClockPanel.Visibility = pomodoro ? Visibility.Collapsed : Visibility.Visible;
-        TimerClockActions.Visibility = pomodoro ? Visibility.Collapsed : Visibility.Visible;
         TimerPomodoroPanel.Visibility = pomodoro ? Visibility.Visible : Visibility.Collapsed;
 
         StyleTabButton(BtnSubTimerClock, !pomodoro);
@@ -1190,7 +1189,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         var display = _userTimerRemaining;
         TxtUserTimerDisplay.Text = $"{(int)display.TotalHours:D2}:{display.Minutes:D2}:{display.Seconds:D2}";
         TxtUserTimerStatus.Text = _isUserTimerRunning ? "Идёт отсчёт..." : "Пауза";
-        BtnUserTimerToggle.Content = _isUserTimerRunning ? "Пауза" : "Пуск";
+        TxtUserTimerPlayIcon.Text = _isUserTimerRunning ? "\uE769" : "\uE768";
+        BtnUserTimerToggle.ToolTip = _isUserTimerRunning ? "Пауза" : "Пуск";
     }
 
     #region Notification & Countdown Timers
