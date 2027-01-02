@@ -44,6 +44,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private const double CanvasWidth = 480.0;
     private const double CanvasHeight = 520.0;
     private const double PopupCardWidth = 416.0;
+    private const double NotificationCardWidth = 350.0;
+    private const double NotificationProgressWidth = 314.0;
     private const double CompactPillHeight = 36.0;
 
     public static readonly DependencyProperty PillRadiusProperty = DependencyProperty.Register(
@@ -694,10 +696,11 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
                     return (PopupCardWidth, 120.0, 22.0);
                 }
 
+                double targetW = mode == IslandVisualMode.Notification ? NotificationCardWidth : PopupCardWidth;
                 activeView.UpdateLayout();
-                activeView.Measure(new Size(PopupCardWidth - 2, double.PositiveInfinity));
-                double measuredHeight = Math.Clamp(Math.Ceiling(activeView.DesiredSize.Height) + 12, 74.0, 480.0);
-                return (PopupCardWidth, measuredHeight, 22.0);
+                activeView.Measure(new Size(targetW - 2, double.PositiveInfinity));
+                double measuredHeight = Math.Clamp(Math.Ceiling(activeView.DesiredSize.Height) + 12, 68.0, 480.0);
+                return (targetW, measuredHeight, 22.0);
             }
         }
     }
@@ -1553,8 +1556,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private void AnimateNotifProgressBar(TimeSpan duration)
     {
         NotifProgressBar.BeginAnimation(WidthProperty, null);
-        NotifProgressBar.Width = PopupCardWidth;
-        var shrink = new DoubleAnimation(PopupCardWidth, 0, duration);
+        NotifProgressBar.Width = NotificationProgressWidth;
+        var shrink = new DoubleAnimation(NotificationProgressWidth, 0, duration);
         NotifProgressBar.BeginAnimation(WidthProperty, shrink);
     }
 
