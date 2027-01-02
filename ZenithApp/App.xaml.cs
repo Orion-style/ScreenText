@@ -83,6 +83,7 @@ public partial class App : Application
         var screenshotModule = _serviceProvider.GetRequiredService<ScreenshotModule>();
         var nextSessionModule = _serviceProvider.GetRequiredService<NextSessionModule>();
         var stickyNotesModule = _serviceProvider.GetRequiredService<StickyNotesModule>();
+        var dynamicIslandModule = _serviceProvider.GetRequiredService<DynamicIslandModule>();
         _trayIconService = new TrayIconService(
             logger,
             openSettingsAction: () => Dispatcher.Invoke(OpenSettingsWindow),
@@ -105,6 +106,13 @@ public partial class App : Application
                 {
                     stickyNotesModule.ToggleAllVisibility();
                 }
+            }),
+            toggleDynamicIslandAction: () => Dispatcher.Invoke(() =>
+            {
+                if (dynamicIslandModule.IsEnabled)
+                {
+                    dynamicIslandModule.ToggleHidden();
+                }
             })
         );
         _trayIconService.Initialize();
@@ -114,6 +122,18 @@ public partial class App : Application
         // 5. Инициализация модулей (выключенные модули не занимают ресурсы)
         var moduleManager = _serviceProvider.GetRequiredService<ModuleManager>();
         await moduleManager.InitializeModulesAsync();
+
+        // Миграция автозапуска в Планировщик заданий, если включён режим администратора
+        var elevationService = _serviceProvider.GetRequiredService<IElevationService>();
+        var autoLaunchService = _serviceProvider.GetRequiredService<IAutoLaunchService>();
+        if (elevationService.IsRunningAsAdministrator()
+            && elevationService.IsAlwaysRunAsAdminEnabled()
+            && autoLaunchService.IsAutoLaunchEnabled()
+            && autoLaunchService is AutoLaunchService concreteAutoLaunch
+            && !concreteAutoLaunch.HasActiveScheduledTask())
+        {
+            concreteAutoLaunch.SetAutoLaunch(true);
+        }
 
         // 6. Если запуск НЕ тихий (без флага --minimized), открываем окно настроек
         var isMinimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);

@@ -19,6 +19,7 @@ public sealed class TrayIconService : IDisposable
     private readonly Action? _openNextSessionAction;
     private readonly Action? _createStickyNoteAction;
     private readonly Action? _toggleStickyNotesAction;
+    private readonly Action? _toggleDynamicIslandAction;
 
     private NotifyIcon? _notifyIcon;
     private MenuItem? _historySubMenu;
@@ -33,7 +34,8 @@ public sealed class TrayIconService : IDisposable
         Action? resetSavedAreaAction = null,
         Action? openNextSessionAction = null,
         Action? createStickyNoteAction = null,
-        Action? toggleStickyNotesAction = null)
+        Action? toggleStickyNotesAction = null,
+        Action? toggleDynamicIslandAction = null)
     {
         _logger = logger;
         _openSettingsAction = openSettingsAction;
@@ -44,6 +46,7 @@ public sealed class TrayIconService : IDisposable
         _openNextSessionAction = openNextSessionAction;
         _createStickyNoteAction = createStickyNoteAction;
         _toggleStickyNotesAction = toggleStickyNotesAction;
+        _toggleDynamicIslandAction = toggleDynamicIslandAction;
     }
 
     public void Initialize()
@@ -147,6 +150,16 @@ public sealed class TrayIconService : IDisposable
                     toggleNotesItem.Click += (_, _) => _toggleStickyNotesAction.Invoke();
                     contextMenu.Items.Add(toggleNotesItem);
                 }
+            }
+
+            if (_toggleDynamicIslandAction != null)
+            {
+                var toggleIslandItem = new MenuItem
+                {
+                    Header = "Показать / скрыть островок"
+                };
+                toggleIslandItem.Click += (_, _) => _toggleDynamicIslandAction.Invoke();
+                contextMenu.Items.Add(toggleIslandItem);
             }
 
             contextMenu.Items.Add(new Separator());

@@ -1,5 +1,7 @@
 using System.Windows.Input;
+using ZenithApp.Core.Hotkeys;
 using ZenithApp.Core.Settings;
+using ZenithApp.Modules.Screenshot;
 using ZenithApp.UI.Common;
 
 namespace ZenithApp.Modules.DynamicIsland;
@@ -16,6 +18,9 @@ public sealed class DynamicIslandSettingsViewModel : ViewModelBase, IDisposable
     private bool _hideInFullscreen;
     private bool _removeShelfItemAfterDrag;
     private int _topMarginPx;
+    private bool _isIslandHidden;
+    private string _toggleHideHotkeyText = string.Empty;
+    private string? _conflictMessage;
     private string _shelfSummaryText = string.Empty;
     private bool _hasShelfItems;
     private bool _disposed;
@@ -33,12 +38,17 @@ public sealed class DynamicIslandSettingsViewModel : ViewModelBase, IDisposable
         _hideInFullscreen = s.HideInFullscreen;
         _removeShelfItemAfterDrag = s.RemoveShelfItemAfterDrag;
         _topMarginPx = Math.Clamp(s.TopMarginPx, 0, 24);
+        _isIslandHidden = _module.IsManuallyHidden;
+        _toggleHideHotkeyText = ScreenshotSettingsViewModel.FormatHotkey(s.ToggleHideHotkeyModifiers, s.ToggleHideHotkeyKey);
 
         ExpandIslandCommand = new RelayCommand(() => _module.ExpandIsland());
         AddClipboardCommand = new RelayCommand(() => _module.AddClipboardToShelf());
         ClearShelfCommand = new RelayCommand(() => _module.Shelf.Clear());
 
         _module.Shelf.ItemsChanged += OnShelfChanged;
+        _module.HiddenStateChanged += OnModuleHiddenStateChanged;
+        _module.HotkeyStatusChanged += UpdateConflictMessage;
+        UpdateConflictMessage();
         RefreshShelfInfo();
     }
 
@@ -150,6 +160,53 @@ public sealed class DynamicIslandSettingsViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _hasShelfItems, value);
     }
 
+    public bool IsIslandHidden
+    {
+        get => _isIslandHidden;
+        set
+        {
+            if (SetProperty(ref _isIslandHidden, value))
+            {
+                _module.SetHidden(value);
+            }
+        }
+    }
+
+    public string ToggleHideHotkeyText
+    {
+        get => _toggleHideHotkeyText;
+        private set => SetProperty(ref _toggleHideHotkeyText, value);
+    }
+
+    public string? ConflictMessage
+    {
+        get => _conflictMessage;
+        private set
+        {
+            if (SetProperty(ref _conflictMessage, value))
+            {
+                OnPropertyChanged(nameof(HasConflict));
+            }
+        }
+    }
+
+    public bool HasConflict => !string.IsNullOrEmpty(ConflictMessage);
+
+    public void UpdateToggleHideHotkey(KeyModifiers modifiers, Key key)
+    {
+        var cfg = _settingsService.Current.DynamicIsland;
+        cfg.ToggleHideHotkeyModifiers = modifiers;
+        cfg.ToggleHideHotkeyKey = key;
+        _settingsService.Save();
+
+        ToggleHideHotkeyText = ScreenshotSettingsViewModel.FormatHotkey(modifiers, key);
+
+        if (_module.IsEnabled)
+        {
+            _module.RegisterHotkey();
+        }
+    }
+
     public void RefreshShelfInfo()
     {
         int count = _module.Shelf.Count;
@@ -170,10 +227,26 @@ public sealed class DynamicIslandSettingsViewModel : ViewModelBase, IDisposable
         _module.NotifySettingsUpdated();
     }
 
+    private void OnModuleHiddenStateChanged(bool hidden)
+    {
+        if (_isIslandHidden != hidden)
+        {
+            _isIslandHidden = hidden;
+            OnPropertyChanged(nameof(IsIslandHidden));
+        }
+    }
+
+    private void UpdateConflictMessage()
+    {
+        ConflictMessage = _module.HotkeyError;
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
         _module.Shelf.ItemsChanged -= OnShelfChanged;
+        _module.HiddenStateChanged -= OnModuleHiddenStateChanged;
+        _module.HotkeyStatusChanged -= UpdateConflictMessage;
     }
 }

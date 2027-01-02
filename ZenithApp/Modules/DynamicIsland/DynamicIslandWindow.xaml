@@ -695,13 +695,21 @@
                             </StackPanel>
                         </Border>
 
-                        <Button Grid.Column="1"
-                                Style="{StaticResource IslandGhostIconButtonStyle}"
-                                Width="28" Height="28"
-                                ToolTip="Свернуть"
-                                Click="OnCollapseDrawerClicked">
-                            <TextBlock Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#D1D5DB" />
-                        </Button>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource IslandGhostIconButtonStyle}"
+                                    Width="28" Height="28"
+                                    Margin="0,0,4,0"
+                                    ToolTip="Скрыть островок"
+                                    Click="OnHideIslandClicked">
+                                <TextBlock Text="&#xED1A;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#D1D5DB" />
+                            </Button>
+                            <Button Style="{StaticResource IslandGhostIconButtonStyle}"
+                                    Width="28" Height="28"
+                                    ToolTip="Свернуть"
+                                    Click="OnCollapseDrawerClicked">
+                                <TextBlock Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#D1D5DB" />
+                            </Button>
+                        </StackPanel>
                     </Grid>
 
                     <!-- Контент активной вкладки -->

@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
+using ZenithApp.Core.Hotkeys;
 using ZenithApp.Core.Logging;
 using ZenithApp.Core.Modules;
 using ZenithApp.Core.Settings;
@@ -20,28 +22,34 @@ public interface IDynamicIslandHost
     void RefreshShelf();
     void ApplySettings(DynamicIslandSettings settings);
     void ExpandDrawer();
+    void SetManuallyHidden(bool hidden);
     void CloseHost();
 }
 
 public sealed class DynamicIslandModule : BaseFeatureModule, INextSessionCountdownPresenter
 {
     public const string ModuleId = "dynamic_island";
+    public const string ToggleHideHotkeyId = "dynamic_island_toggle_hide";
 
     private readonly ISettingsService _settingsService;
+    private readonly IHotkeyService? _hotkeyService;
     private readonly DynamicIslandShelfService _shelfService;
     private readonly IslandMediaService _mediaService;
     private readonly Func<IDynamicIslandHost?>? _customHostFactory;
 
     private IDynamicIslandHost? _host;
+    private bool _isManuallyHidden;
 
     public DynamicIslandModule(
         IAppLogger logger,
         ISettingsService settingsService,
         DynamicIslandShelfService? shelfService = null,
         IslandMediaService? mediaService = null,
-        Func<IDynamicIslandHost?>? customHostFactory = null) : base(logger)
+        Func<IDynamicIslandHost?>? customHostFactory = null,
+        IHotkeyService? hotkeyService = null) : base(logger)
     {
         _settingsService = settingsService;
+        _hotkeyService = hotkeyService;
         _shelfService = shelfService ?? new DynamicIslandShelfService(
             logger,
             Path.Combine(_settingsService.SettingsDirectory, "island_shelf.json"));
@@ -56,6 +64,11 @@ public sealed class DynamicIslandModule : BaseFeatureModule, INextSessionCountdo
     public DynamicIslandSettings Settings => _settingsService.Current.DynamicIsland;
     public DynamicIslandShelfService Shelf => _shelfService;
     public IslandMediaService Media => _mediaService;
+    public bool IsManuallyHidden => _isManuallyHidden;
+    public string? HotkeyError { get; private set; }
+
+    public event Action? HotkeyStatusChanged;
+    public event Action<bool>? HiddenStateChanged;
 
     bool INextSessionCountdownPresenter.IsActive =>
         IsEnabled && Settings.ShowNextSessionCountdown && _host != null;
@@ -69,6 +82,10 @@ public sealed class DynamicIslandModule : BaseFeatureModule, INextSessionCountdo
         {
             _host.ApplySettings(Settings);
             _host.RefreshShelf();
+            if (_isManuallyHidden)
+            {
+                _host.SetManuallyHidden(true);
+            }
         }
 
         _shelfService.ItemsChanged += OnShelfItemsChanged;
@@ -79,12 +96,14 @@ public sealed class DynamicIslandModule : BaseFeatureModule, INextSessionCountdo
             await _mediaService.StartAsync();
         }
 
+        RegisterHotkey();
         NotificationToast.SetInterceptor(TryInterceptNotification);
     }
 
     protected override Task OnDisableAsync()
     {
         NotificationToast.SetInterceptor(null);
+        UnregisterHotkey();
 
         _shelfService.ItemsChanged -= OnShelfItemsChanged;
         _mediaService.StateChanged -= OnMediaStateChanged;
@@ -140,7 +159,62 @@ public sealed class DynamicIslandModule : BaseFeatureModule, INextSessionCountdo
     public void ExpandIsland()
     {
         if (!IsEnabled) return;
+        if (_isManuallyHidden)
+        {
+            SetHidden(false);
+        }
         _host?.ExpandDrawer();
+    }
+
+    public void ToggleHidden()
+    {
+        SetHidden(!_isManuallyHidden);
+    }
+
+    public void SetHidden(bool hidden)
+    {
+        if (_isManuallyHidden == hidden) return;
+        _isManuallyHidden = hidden;
+        _host?.SetManuallyHidden(hidden);
+        HiddenStateChanged?.Invoke(hidden);
+    }
+
+    public void RegisterHotkey()
+    {
+        UnregisterHotkey();
+        if (_hotkeyService == null) return;
+
+        var config = Settings;
+        if (config.ToggleHideHotkeyKey == Key.None) return;
+
+        var success = _hotkeyService.RegisterHotkey(
+            ToggleHideHotkeyId,
+            config.ToggleHideHotkeyModifiers,
+            config.ToggleHideHotkeyKey,
+            () =>
+            {
+                if (Application.Current?.Dispatcher != null)
+                {
+                    Application.Current.Dispatcher.Invoke(ToggleHidden);
+                }
+                else
+                {
+                    ToggleHidden();
+                }
+            });
+
+        HotkeyError = success
+            ? null
+            : $"Горячая клавиша {config.ToggleHideHotkeyModifiers} + {config.ToggleHideHotkeyKey} уже занята другим приложением.";
+
+        HotkeyStatusChanged?.Invoke();
+    }
+
+    public void UnregisterHotkey()
+    {
+        _hotkeyService?.UnregisterHotkey(ToggleHideHotkeyId);
+        HotkeyError = null;
+        HotkeyStatusChanged?.Invoke();
     }
 
     public bool AddClipboardToShelf()

@@ -19,6 +19,8 @@ public class DynamicIslandTests
         public int CloseCount { get; private set; }
         public int RefreshShelfCount { get; private set; }
         public int ExpandCount { get; private set; }
+        public bool IsManuallyHidden { get; private set; }
+        public List<bool> SetManuallyHiddenCalls { get; } = new();
         public DynamicIslandSettings? LastAppliedSettings { get; private set; }
         public IslandMediaState? LastMediaState { get; private set; }
 
@@ -41,6 +43,11 @@ public class DynamicIslandTests
         public void RefreshShelf() => RefreshShelfCount++;
         public void ApplySettings(DynamicIslandSettings settings) => LastAppliedSettings = settings;
         public void ExpandDrawer() => ExpandCount++;
+        public void SetManuallyHidden(bool hidden)
+        {
+            IsManuallyHidden = hidden;
+            SetManuallyHiddenCalls.Add(hidden);
+        }
         public void CloseHost() => CloseCount++;
     }
 
@@ -57,6 +64,34 @@ public class DynamicIslandTests
         Assert.True(settings.DynamicIsland.HideInFullscreen);
         Assert.False(settings.DynamicIsland.RemoveShelfItemAfterDrag);
         Assert.Equal(0, settings.DynamicIsland.TopMarginPx);
+        Assert.Equal(ZenithApp.Core.Hotkeys.KeyModifiers.Control | ZenithApp.Core.Hotkeys.KeyModifiers.Alt, settings.DynamicIsland.ToggleHideHotkeyModifiers);
+        Assert.Equal(System.Windows.Input.Key.I, settings.DynamicIsland.ToggleHideHotkeyKey);
+    }
+
+    [Fact]
+    public async Task DynamicIslandModule_ToggleHidden_UpdatesHostAndExpandUnhides()
+    {
+        var logger = new TestLogger();
+        var settingsService = new TestSettingsService();
+        settingsService.Current.DynamicIsland.ShowMediaControls = false;
+        var host = new FakeIslandHost();
+        var shelf = new DynamicIslandShelfService(logger);
+
+        using var module = new DynamicIslandModule(logger, settingsService, shelf, customHostFactory: () => host);
+        Assert.True(await module.EnableAsync());
+
+        Assert.False(module.IsManuallyHidden);
+        module.ToggleHidden();
+        Assert.True(module.IsManuallyHidden);
+        Assert.True(host.IsManuallyHidden);
+
+        // ExpandIsland should automatically unhide so the user sees the island
+        module.ExpandIsland();
+        Assert.False(module.IsManuallyHidden);
+        Assert.False(host.IsManuallyHidden);
+        Assert.Equal(1, host.ExpandCount);
+
+        await module.DisableAsync();
     }
 
     [Fact]

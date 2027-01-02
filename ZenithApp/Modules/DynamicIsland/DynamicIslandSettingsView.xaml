@@ -179,5 +179,63 @@
                 </Grid>
             </StackPanel>
         </ui:Card>
+
+        <!-- Быстрое скрытие островка -->
+        <ui:Card Padding="16">
+            <StackPanel>
+                <TextBlock Text="Быстрое скрытие островка" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,12" />
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="Скрыть островок" FontWeight="Medium" TextWrapping="Wrap" />
+                        <TextBlock Text="Временно убирает островок с экрана (например, при просмотре видео в окне)"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   FontSize="12"
+                                   Margin="0,2,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1"
+                                     IsChecked="{Binding IsIslandHidden, Mode=TwoWay}"
+                                     VerticalAlignment="Center" />
+                </Grid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="Горячая клавиша скрытия / показа" FontWeight="Medium" TextWrapping="Wrap" />
+                        <TextBlock Text="Нажмите на поле и задайте сочетание клавиш (по умолчанию Ctrl + Alt + I)"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   FontSize="12"
+                                   Margin="0,2,0,0"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBox x:Name="TxtToggleHideHotkey"
+                             Grid.Column="1"
+                             MinWidth="190"
+                             MaxWidth="260"
+                             Padding="10,6"
+                             Text="{Binding ToggleHideHotkeyText, Mode=OneWay}"
+                             IsReadOnly="True"
+                             Cursor="Hand"
+                             PreviewKeyDown="OnToggleHideHotkeyPreviewKeyDown"
+                             VerticalAlignment="Center"
+                             TextAlignment="Center" />
+                </Grid>
+
+                <ui:InfoBar Title="Конфликт горячих клавиш"
+                            Message="{Binding ConflictMessage}"
+                            IsOpen="{Binding HasConflict}"
+                            Severity="Error"
+                            IsClosable="False"
+                            Margin="0,12,0,0" />
+            </StackPanel>
+        </ui:Card>
     </StackPanel>
 </UserControl>

@@ -166,6 +166,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private bool _isDraggingOut;
     private bool _isDrawerPinned;
     private bool _isHiddenByFullscreen;
+    private bool _isManuallyHidden;
     private bool _isSeekDragging;
     private bool _updatingSeekSlider;
     private ImageSource? _lastArtWashSource;
@@ -291,7 +292,10 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             if (!_settings.HideInFullscreen && _isHiddenByFullscreen)
             {
                 _isHiddenByFullscreen = false;
-                Visibility = Visibility.Visible;
+                if (!_isManuallyHidden)
+                {
+                    Visibility = Visibility.Visible;
+                }
             }
             PositionCanvasWindow();
             UpdateMediaVisuals();
@@ -1803,6 +1807,32 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         TransitionToBestIdleOrActiveMode();
     }
 
+    public void SetManuallyHidden(bool hidden)
+    {
+        RunOnUiThread(() =>
+        {
+            _isManuallyHidden = hidden;
+            if (hidden)
+            {
+                _isDrawerPinned = false;
+                _autoCollapseTimer.Stop();
+                Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                _isHiddenByFullscreen = false;
+                Visibility = Visibility.Visible;
+                TransitionToBestIdleOrActiveMode();
+            }
+        });
+    }
+
+    private void OnHideIslandClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _module.SetHidden(true);
+    }
+
     private void OnCollapseDrawerClicked(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
@@ -2223,6 +2253,15 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     {
         if (_isClosing) return;
 
+        if (_isManuallyHidden)
+        {
+            if (Visibility != Visibility.Collapsed)
+            {
+                Visibility = Visibility.Collapsed;
+            }
+            return;
+        }
+
         if (!_settings.HideInFullscreen ||
             _hasActiveCountdown ||
             _hasActiveNotification ||
@@ -2244,6 +2283,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void EnsureVisibleOverFullscreen()
     {
+        if (_isManuallyHidden) return;
+
         if (_isHiddenByFullscreen)
         {
             _isHiddenByFullscreen = false;

@@ -171,6 +171,10 @@ public sealed class SettingsViewModel : ViewModelBase, IDisposable
             if (SetProperty(ref _isAlwaysRunAsAdmin, value))
             {
                 _elevationService.SetAlwaysRunAsAdmin(value);
+                if (_startWithWindows)
+                {
+                    _autoLaunchService.SetAutoLaunch(true);
+                }
             }
         }
     }
