@@ -1563,6 +1563,19 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         }
         else
         {
+            if (HasActiveUserTimer && (_compactPreferTimer || !HasCompactMedia))
+            {
+                SelectTab(IslandTab.Timer, animate: false);
+            }
+            else if (HasCompactMedia)
+            {
+                SelectTab(IslandTab.Media, animate: false);
+            }
+            else if (_shelfService.Count > 0)
+            {
+                SelectTab(IslandTab.Files, animate: false);
+            }
+
             _isDrawerPinned = true;
             _autoCollapseTimer.Stop();
         }
