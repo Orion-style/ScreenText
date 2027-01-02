@@ -48,10 +48,10 @@
                               SelectedIndex="{Binding SelectedSensitivityIndex, Mode=TwoWay}"
                               Width="200"
                               VerticalAlignment="Center">
-                        <ComboBoxItem Content="Максимальная (для игр)" />
+                        <ComboBoxItem Content="Максимальная" />
                         <ComboBoxItem Content="Высокая" />
-                        <ComboBoxItem Content="Средняя (по умолчанию)" />
-                        <ComboBoxItem Content="Низкая (для печати)" />
+                        <ComboBoxItem Content="Средняя" />
+                        <ComboBoxItem Content="Низкая" />
                     </ComboBox>
                 </Grid>
             </StackPanel>

@@ -21,23 +21,19 @@ public partial class TouchpadSensitivityWindow : Window
         _options.Add(new TouchpadOptionItem(
             TouchpadSensitivityLevel.MostSensitive,
             "1",
-            "Максимальная (для игр)",
-            "Мгновенный отклик без задержки при нажатии клавиш"));
+            "Максимальная"));
         _options.Add(new TouchpadOptionItem(
             TouchpadSensitivityLevel.HighSensitivity,
             "2",
-            "Высокая",
-            "Быстрый отклик при лёгких касаниях"));
+            "Высокая"));
         _options.Add(new TouchpadOptionItem(
             TouchpadSensitivityLevel.MediumSensitivity,
             "3",
-            "Средняя",
-            "Сбалансированный режим (по умолчанию)"));
+            "Средняя"));
         _options.Add(new TouchpadOptionItem(
             TouchpadSensitivityLevel.LowSensitivity,
             "4",
-            "Низкая (для печати)",
-            "Максимальная защита от случайных касаний ладонью"));
+            "Низкая"));
 
         OptionsList.ItemsSource = _options;
         RefreshStatus();
@@ -176,19 +172,16 @@ public partial class TouchpadSensitivityWindow : Window
         public TouchpadOptionItem(
             TouchpadSensitivityLevel level,
             string shortcutNumber,
-            string title,
-            string subtitle)
+            string title)
         {
             Level = level;
             ShortcutNumber = shortcutNumber;
             Title = title;
-            Subtitle = subtitle;
         }
 
         public TouchpadSensitivityLevel Level { get; }
         public string ShortcutNumber { get; }
         public string Title { get; }
-        public string Subtitle { get; }
 
         public bool IsSelected
         {
