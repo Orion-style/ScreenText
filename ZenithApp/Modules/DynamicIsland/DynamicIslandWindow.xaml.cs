@@ -774,8 +774,6 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         var duration = _mediaState.Duration;
         bool hasTimeline = duration > TimeSpan.Zero;
         MediaTimelineRow.Visibility = hasTimeline ? Visibility.Visible : Visibility.Collapsed;
-        BtnMediaSkipBack.Visibility = hasTimeline && _mediaState.CanSeek ? Visibility.Visible : Visibility.Collapsed;
-        BtnMediaSkipForward.Visibility = hasTimeline && _mediaState.CanSeek ? Visibility.Visible : Visibility.Collapsed;
 
         if (!hasTimeline) return;
 
@@ -1644,24 +1642,6 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     {
         e.Handled = true;
         await _mediaService.NextTrackAsync();
-    }
-
-    private async void OnMediaSkipBackClicked(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        var pos = ComputeCurrentMediaPosition() - TimeSpan.FromSeconds(10);
-        await _mediaService.SeekAsync(pos < TimeSpan.Zero ? TimeSpan.Zero : pos);
-    }
-
-    private async void OnMediaSkipForwardClicked(object sender, RoutedEventArgs e)
-    {
-        e.Handled = true;
-        var pos = ComputeCurrentMediaPosition() + TimeSpan.FromSeconds(10);
-        if (_mediaState.Duration > TimeSpan.Zero && pos > _mediaState.Duration)
-        {
-            pos = _mediaState.Duration;
-        }
-        await _mediaService.SeekAsync(pos);
     }
 
     private void OnMediaSeekDragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e)
