@@ -24,6 +24,7 @@ public sealed class IslandMediaService : IDisposable
     private readonly object _gate = new();
     private GlobalSystemMediaTransportControlsSessionManager? _sessionManager;
     private GlobalSystemMediaTransportControlsSession? _currentSession;
+    private List<GlobalSystemMediaTransportControlsSession> _allSessions = new();
     private bool _started;
     private bool _disposed;
     private int _refreshVersion;
@@ -56,7 +57,7 @@ public sealed class IslandMediaService : IDisposable
             _sessionManager.CurrentSessionChanged += OnCurrentSessionChanged;
             _sessionManager.SessionsChanged += OnSessionsChanged;
 
-            AttachToSession(_sessionManager.GetCurrentSession());
+            RebindSessionsAndSelectBest();
             await RefreshMediaStateAsync();
         }
         catch (Exception ex)
@@ -140,36 +141,96 @@ public sealed class IslandMediaService : IDisposable
     private void OnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
     {
         if (!_started || _disposed) return;
-        AttachToSession(sender.GetCurrentSession());
+        RebindSessionsAndSelectBest();
         _ = RefreshMediaStateAsync();
     }
 
     private void OnSessionsChanged(GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args)
     {
         if (!_started || _disposed) return;
-        if (_currentSession == null)
-        {
-            AttachToSession(sender.GetCurrentSession());
-        }
+        RebindSessionsAndSelectBest();
         _ = RefreshMediaStateAsync();
     }
 
-    private void AttachToSession(GlobalSystemMediaTransportControlsSession? session)
+    private void RebindSessionsAndSelectBest()
     {
+        var manager = _sessionManager;
+        if (manager == null) return;
+
         lock (_gate)
         {
-            if (ReferenceEquals(_currentSession, session))
+            DetachAllSessionsLocked();
+
+            try
             {
-                return;
+                _allSessions = manager.GetSessions()?.ToList() ?? new List<GlobalSystemMediaTransportControlsSession>();
+            }
+            catch
+            {
+                _allSessions = new List<GlobalSystemMediaTransportControlsSession>();
             }
 
-            DetachCurrentSessionLocked();
-            _currentSession = session;
-            if (_currentSession != null)
+            foreach (var session in _allSessions)
             {
-                _currentSession.MediaPropertiesChanged += OnMediaPropertiesChanged;
-                _currentSession.PlaybackInfoChanged += OnPlaybackInfoChanged;
+                try
+                {
+                    session.MediaPropertiesChanged += OnMediaPropertiesChanged;
+                    session.PlaybackInfoChanged += OnPlaybackInfoChanged;
+                }
+                catch
+                {
+                    // Ignore COM errors from dying sessions
+                }
             }
+
+            GlobalSystemMediaTransportControlsSession? current = null;
+            try { current = manager.GetCurrentSession(); } catch { }
+
+            _currentSession = PickBestSession(current, _currentSession, _allSessions);
+            _logger.LogInfo($"[DynamicIsland] SMTC sessions={_allSessions.Count}, selected='{_currentSession?.SourceAppUserModelId ?? "none"}'");
+        }
+    }
+
+    private static GlobalSystemMediaTransportControlsSession? PickBestSession(
+        GlobalSystemMediaTransportControlsSession? current,
+        GlobalSystemMediaTransportControlsSession? previous,
+        IReadOnlyList<GlobalSystemMediaTransportControlsSession> allSessions)
+    {
+        if (current != null && IsSessionPlaying(current))
+        {
+            return current;
+        }
+
+        foreach (var session in allSessions)
+        {
+            if (IsSessionPlaying(session))
+            {
+                return session;
+            }
+        }
+
+        if (previous != null && allSessions.Any(s => ReferenceEquals(s, previous)))
+        {
+            return previous;
+        }
+
+        if (current != null)
+        {
+            return current;
+        }
+
+        return allSessions.Count > 0 ? allSessions[0] : null;
+    }
+
+    private static bool IsSessionPlaying(GlobalSystemMediaTransportControlsSession session)
+    {
+        try
+        {
+            return session.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -177,35 +238,43 @@ public sealed class IslandMediaService : IDisposable
     {
         lock (_gate)
         {
-            DetachCurrentSessionLocked();
+            DetachAllSessionsLocked();
         }
     }
 
-    private void DetachCurrentSessionLocked()
+    private void DetachAllSessionsLocked()
     {
-        if (_currentSession == null) return;
+        foreach (var session in _allSessions)
+        {
+            try
+            {
+                session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
+                session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
+            }
+            catch
+            {
+                // Ignore COM errors if source app already exited
+            }
+        }
 
-        try
-        {
-            _currentSession.MediaPropertiesChanged -= OnMediaPropertiesChanged;
-            _currentSession.PlaybackInfoChanged -= OnPlaybackInfoChanged;
-        }
-        catch
-        {
-            // Ignore COM errors if source app already exited
-        }
+        _allSessions.Clear();
         _currentSession = null;
     }
 
     private void OnMediaPropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
     {
         if (!_started || _disposed) return;
+        if (!ReferenceEquals(sender, _currentSession) && IsSessionPlaying(sender))
+        {
+            lock (_gate) { _currentSession = sender; }
+        }
         _ = RefreshMediaStateAsync();
     }
 
     private void OnPlaybackInfoChanged(GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args)
     {
         if (!_started || _disposed) return;
+        RebindSessionsAndSelectBest();
         _ = RefreshMediaStateAsync();
     }
 
