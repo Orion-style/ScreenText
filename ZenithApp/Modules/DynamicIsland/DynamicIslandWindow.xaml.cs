@@ -34,6 +34,13 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         Files
     }
 
+    private enum PomoPhase
+    {
+        Focus,
+        ShortBreak,
+        LongBreak
+    }
+
     private const double CanvasWidth = 480.0;
     private const double CanvasHeight = 520.0;
     private const double PopupCardWidth = 416.0;
@@ -143,6 +150,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private readonly DispatcherTimer _fullscreenCheckTimer;
     private readonly DispatcherTimer _mediaTickTimer;
     private readonly DispatcherTimer _userTimer;
+    private readonly DispatcherTimer _pomoTimer;
 
     private DynamicIslandSettings _settings = new();
     private IslandMediaState _mediaState = IslandMediaState.Empty;
@@ -179,6 +187,17 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private long _lastDrumWheelMs;
     private bool _compactPreferTimer;
     private long _lastCompactWheelMs;
+
+    // Pomodoro state
+    private int _pomoFocusMinutes = 25;
+    private int _pomoShortBreakMinutes = 5;
+    private int _pomoLongBreakMinutes = 15;
+    private PomoPhase _pomoPhase = PomoPhase.Focus;
+    private int _pomoCycleIndex = 1;
+    private TimeSpan _pomoRemaining = TimeSpan.FromMinutes(25);
+    private DateTime _pomoEndUtc;
+    private bool _isPomoRunning;
+    private bool _isPomoPaused;
 
     // Active notification state
     private bool _hasActiveNotification;
@@ -234,9 +253,13 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         _userTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         _userTimer.Tick += OnUserTimerTick;
 
+        _pomoTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        _pomoTimer.Tick += OnPomoTick;
+
         UpdateTabVisuals();
         SelectTimerSubTab(pomodoro: false);
         UpdateUserTimerVisuals();
+        UpdatePomodoroVisuals();
 
         Loaded += (_, _) =>
         {
@@ -476,6 +499,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             _fullscreenCheckTimer.Stop();
             _mediaTickTimer.Stop();
             _userTimer.Stop();
+            _pomoTimer.Stop();
             FinishActiveCountdown(NextSessionCountdownOutcome.Cancelled);
 
             IslandSprings.StopAllFor(PillContainer);
@@ -521,7 +545,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     }
 
     private bool HasCompactMedia => _settings.ShowMediaControls && _mediaState.HasSession;
-    private bool HasActiveUserTimer => _isUserTimerRunning || _isUserTimerPaused;
+    private bool HasActiveClockTimer => _isUserTimerRunning || _isUserTimerPaused;
+    private bool HasActivePomoTimer => _isPomoRunning || _isPomoPaused;
+    private bool HasActiveUserTimer => HasActiveClockTimer || HasActivePomoTimer;
 
     private bool ShouldKeepCompactVisibleWhenIdle()
     {
@@ -725,12 +751,16 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             CompactMediaControls.Visibility = Visibility.Collapsed;
             CompactTimerControls.Visibility = Visibility.Visible;
 
-            var t = _userTimerRemaining;
+            var t = HasActiveClockTimer ? _userTimerRemaining : _pomoRemaining;
+            bool isPomoOnly = !HasActiveClockTimer && HasActivePomoTimer;
+            CompactTimerGlyph.Text = isPomoOnly ? "🍅" : "\uE916";
+            CompactTimerGlyph.FontFamily = new FontFamily(isPomoOnly ? "Segoe UI Emoji" : "Segoe MDL2 Assets");
             TxtCompactStatus.HorizontalAlignment = HorizontalAlignment.Center;
             TxtCompactStatus.Text = t.TotalHours >= 1
                 ? $"{(int)t.TotalHours:D2}:{t.Minutes:D2}:{t.Seconds:D2}"
                 : $"{t.Minutes:D2}:{t.Seconds:D2}";
-            TxtCompactTimerPlayIcon.Text = _isUserTimerRunning ? "\uE769" : "\uE768";
+            bool isRunningNow = HasActiveClockTimer ? _isUserTimerRunning : _isPomoRunning;
+            TxtCompactTimerPlayIcon.Text = isRunningNow ? "\uE769" : "\uE768";
         }
         else if (showMedia)
         {
@@ -1332,6 +1362,196 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         }
     }
 
+    private void OnCompactTimerToggleClicked(object sender, RoutedEventArgs e)
+    {
+        if (HasActiveClockTimer)
+            OnUserTimerToggleClicked(sender, e);
+        else
+            OnPomoToggleClicked(sender, e);
+    }
+
+    private void OnCompactTimerResetClicked(object sender, RoutedEventArgs e)
+    {
+        if (HasActiveClockTimer)
+            OnUserTimerResetClicked(sender, e);
+        else
+            OnPomoResetClicked(sender, e);
+    }
+
+    private void OnPomoPresetClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button btn && int.TryParse(btn.Tag?.ToString(), out int focusMin))
+        {
+            _isPomoRunning = false;
+            _isPomoPaused = false;
+            _pomoTimer.Stop();
+            if (focusMin == 50)
+            {
+                _pomoFocusMinutes = 50;
+                _pomoShortBreakMinutes = 10;
+                _pomoLongBreakMinutes = 20;
+            }
+            else
+            {
+                _pomoFocusMinutes = 25;
+                _pomoShortBreakMinutes = 5;
+                _pomoLongBreakMinutes = 15;
+            }
+            _pomoPhase = PomoPhase.Focus;
+            _pomoCycleIndex = 1;
+            _pomoRemaining = TimeSpan.FromMinutes(_pomoFocusMinutes);
+            UpdatePomodoroVisuals();
+        }
+    }
+
+    private void OnPomoToggleClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_isPomoRunning)
+        {
+            _pomoRemaining = _pomoEndUtc - DateTime.UtcNow;
+            if (_pomoRemaining < TimeSpan.Zero) _pomoRemaining = TimeSpan.Zero;
+            _isPomoRunning = false;
+            _isPomoPaused = true;
+            _pomoTimer.Stop();
+        }
+        else
+        {
+            if (!_isPomoPaused && _pomoRemaining <= TimeSpan.Zero)
+            {
+                _pomoRemaining = GetPhaseDuration(_pomoPhase);
+            }
+            _pomoEndUtc = DateTime.UtcNow.Add(_pomoRemaining);
+            _isPomoRunning = true;
+            _isPomoPaused = false;
+            _pomoTimer.Start();
+        }
+        UpdatePomodoroVisuals();
+    }
+
+    private void OnPomoResetClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _isPomoRunning = false;
+        _isPomoPaused = false;
+        _pomoTimer.Stop();
+        _pomoPhase = PomoPhase.Focus;
+        _pomoCycleIndex = 1;
+        _pomoRemaining = TimeSpan.FromMinutes(_pomoFocusMinutes);
+        UpdatePomodoroVisuals();
+    }
+
+    private void OnPomoSkipClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _isPomoRunning = false;
+        _isPomoPaused = false;
+        _pomoTimer.Stop();
+        AdvancePomoPhase();
+        UpdatePomodoroVisuals();
+    }
+
+    private void OnPomoTick(object? sender, EventArgs e)
+    {
+        if (!_isPomoRunning)
+        {
+            _pomoTimer.Stop();
+            return;
+        }
+
+        var remaining = _pomoEndUtc - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            _isPomoRunning = false;
+            _isPomoPaused = false;
+            _pomoTimer.Stop();
+
+            string msg = _pomoPhase == PomoPhase.Focus
+                ? "Сессия фокуса завершена! Время перерыва."
+                : "Перерыв окончен — пора за фокус!";
+            AdvancePomoPhase();
+            UpdatePomodoroVisuals();
+            ShowNotification(msg, "Помодоро", ToastNotificationType.Success, 6);
+            return;
+        }
+
+        _pomoRemaining = remaining;
+        UpdatePomodoroVisuals();
+    }
+
+    private TimeSpan GetPhaseDuration(PomoPhase phase) => phase switch
+    {
+        PomoPhase.ShortBreak => TimeSpan.FromMinutes(_pomoShortBreakMinutes),
+        PomoPhase.LongBreak => TimeSpan.FromMinutes(_pomoLongBreakMinutes),
+        _ => TimeSpan.FromMinutes(_pomoFocusMinutes)
+    };
+
+    private void AdvancePomoPhase()
+    {
+        if (_pomoPhase == PomoPhase.Focus)
+        {
+            if (_pomoCycleIndex >= 4)
+            {
+                _pomoPhase = PomoPhase.LongBreak;
+            }
+            else
+            {
+                _pomoPhase = PomoPhase.ShortBreak;
+            }
+        }
+        else
+        {
+            _pomoCycleIndex = _pomoPhase == PomoPhase.LongBreak ? 1 : _pomoCycleIndex + 1;
+            _pomoPhase = PomoPhase.Focus;
+        }
+        _pomoRemaining = GetPhaseDuration(_pomoPhase);
+    }
+
+    private void UpdatePomodoroVisuals()
+    {
+        TxtPomoPhase.Text = _pomoPhase switch
+        {
+            PomoPhase.ShortBreak => $"Короткий перерыв · {_pomoCycleIndex}/4",
+            PomoPhase.LongBreak => "Длинный перерыв",
+            _ => $"Фокус · {_pomoCycleIndex}/4"
+        };
+        TxtPomoPhase.Foreground = _pomoPhase == PomoPhase.Focus
+            ? new SolidColorBrush(Color.FromRgb(252, 165, 165))
+            : new SolidColorBrush(Color.FromRgb(110, 231, 183));
+
+        var t = _pomoRemaining;
+        TxtPomoDisplay.Text = $"{(int)t.TotalMinutes:D2}:{t.Seconds:D2}";
+        TxtPomoPlayIcon.Text = _isPomoRunning ? "\uE769" : "\uE768";
+        BtnPomoToggle.ToolTip = _isPomoRunning ? "Пауза" : "Пуск";
+
+        var activeDot = _pomoPhase == PomoPhase.Focus
+            ? new SolidColorBrush(Color.FromRgb(239, 68, 68))
+            : new SolidColorBrush(Color.FromRgb(16, 185, 129));
+        var doneDot = new SolidColorBrush(Color.FromArgb(140, 239, 68, 68));
+        var idleDot = new SolidColorBrush(Color.FromArgb(51, 255, 255, 255));
+
+        System.Windows.Shapes.Ellipse[] dots = { PomoDot1, PomoDot2, PomoDot3, PomoDot4 };
+        for (int i = 0; i < dots.Length; i++)
+        {
+            int idx = i + 1;
+            dots[i].Fill = idx < _pomoCycleIndex ? doneDot : idx == _pomoCycleIndex ? activeDot : idleDot;
+        }
+
+        bool is25 = _pomoFocusMinutes == 25;
+        BtnPomoPreset25.Background = new SolidColorBrush(is25 ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(24, 255, 255, 255));
+        BtnPomoPreset50.Background = new SolidColorBrush(!is25 ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(24, 255, 255, 255));
+
+        if (_currentMode == IslandVisualMode.CompactIdle)
+        {
+            UpdateNotchVisuals();
+            var (targetWidth, targetHeight, targetRadius) = MeasureTargetPillSize(IslandVisualMode.CompactIdle);
+            IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.34, 0.80);
+            IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.34, 0.80);
+            IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.34, 0.80);
+        }
+    }
+
     #region Notification & Countdown Timers
 
     private void AnimateNotifProgressBar(TimeSpan duration)
@@ -1565,6 +1785,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         {
             if (HasActiveUserTimer && (_compactPreferTimer || !HasCompactMedia))
             {
+                SelectTimerSubTab(pomodoro: !HasActiveClockTimer && HasActivePomoTimer);
                 SelectTab(IslandTab.Timer, animate: false);
             }
             else if (HasCompactMedia)

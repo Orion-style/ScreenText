@@ -440,13 +440,13 @@
                                 Width="22" Height="22"
                                 Margin="0,0,3,0"
                                 ToolTip="Пауза / Пуск"
-                                Click="OnUserTimerToggleClicked">
+                                Click="OnCompactTimerToggleClicked">
                             <TextBlock x:Name="TxtCompactTimerPlayIcon" Text="&#xE769;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#111318" />
                         </Button>
                         <Button Style="{StaticResource IslandGhostIconButtonStyle}"
                                 Width="22" Height="22"
                                 ToolTip="Сброс"
-                                Click="OnUserTimerResetClicked">
+                                Click="OnCompactTimerResetClicked">
                             <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#D1D5DB" />
                         </Button>
                     </StackPanel>
@@ -1009,19 +1009,90 @@
                                 </Grid>
                             </StackPanel>
 
-                            <!-- Подвкладка 2: Помодоро (заглушка для следующего шага) -->
-                            <StackPanel x:Name="TimerPomodoroPanel" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,20,0,20">
-                                <TextBlock Text="🍅" FontSize="28" HorizontalAlignment="Center" />
-                                <TextBlock Text="Режим Помодоро"
+                            <!-- Подвкладка 2: Помодоро -->
+                            <StackPanel x:Name="TimerPomodoroPanel" Grid.Column="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <!-- Фаза и пресеты -->
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock x:Name="TxtPomoPhase"
+                                               Grid.Column="0"
+                                               Text="Фокус · 1/4"
+                                               Foreground="#FCA5A5"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,12,0" />
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="BtnPomoPreset25"
+                                                Style="{StaticResource IslandIconButtonStyle}"
+                                                Content="25/5"
+                                                FontSize="10.5"
+                                                Padding="7,3"
+                                                Margin="0,0,4,0"
+                                                Tag="25"
+                                                Click="OnPomoPresetClicked" />
+                                        <Button x:Name="BtnPomoPreset50"
+                                                Style="{StaticResource IslandIconButtonStyle}"
+                                                Content="50/10"
+                                                FontSize="10.5"
+                                                Padding="7,3"
+                                                Tag="50"
+                                                Click="OnPomoPresetClicked" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Время -->
+                                <TextBlock x:Name="TxtPomoDisplay"
+                                           Text="25:00"
                                            Foreground="White"
-                                           FontSize="14"
-                                           FontWeight="SemiBold"
+                                           FontSize="35"
+                                           FontWeight="Bold"
                                            HorizontalAlignment="Center"
-                                           Margin="0,6,0,2" />
-                                <TextBlock Text="Настроим на следующем шаге"
-                                           Foreground="#9CA3AF"
-                                           FontSize="11.5"
-                                           HorizontalAlignment="Center" />
+                                           Margin="0,2,0,6" />
+
+                                <!-- 4 точки прогресса -->
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10">
+                                    <Ellipse x:Name="PomoDot1" Width="7" Height="7" Fill="#EF4444" Margin="3,0" />
+                                    <Ellipse x:Name="PomoDot2" Width="7" Height="7" Fill="#33FFFFFF" Margin="3,0" />
+                                    <Ellipse x:Name="PomoDot3" Width="7" Height="7" Fill="#33FFFFFF" Margin="3,0" />
+                                    <Ellipse x:Name="PomoDot4" Width="7" Height="7" Fill="#33FFFFFF" Margin="3,0" />
+                                </StackPanel>
+
+                                <!-- Кнопки управления Помодоро -->
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,4">
+                                    <Button Style="{StaticResource IslandGhostIconButtonStyle}"
+                                            Width="32" Height="32"
+                                            Margin="0,0,10,0"
+                                            ToolTip="Сбросить цикл"
+                                            Click="OnPomoResetClicked">
+                                        <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#D1D5DB" />
+                                    </Button>
+
+                                    <Button x:Name="BtnPomoToggle"
+                                            Style="{StaticResource IslandWhitePlayButtonStyle}"
+                                            Width="38" Height="38"
+                                            Margin="0,0,10,0"
+                                            ToolTip="Пуск"
+                                            Click="OnPomoToggleClicked">
+                                        <TextBlock x:Name="TxtPomoPlayIcon"
+                                                   Text="&#xE768;"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="14"
+                                                   Foreground="#111318" />
+                                    </Button>
+
+                                    <Button Style="{StaticResource IslandGhostIconButtonStyle}"
+                                            Width="32" Height="32"
+                                            ToolTip="Следующая фаза"
+                                            Click="OnPomoSkipClicked">
+                                        <TextBlock Text="&#xE893;" FontFamily="Segoe MDL2 Assets" FontSize="12.5" Foreground="#D1D5DB" />
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
 
