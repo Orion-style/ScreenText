@@ -31,8 +31,9 @@
   - [1. Smart Screenshot & Offline OCR](#1-smart-screenshot--offline-ocr)
   - [2. Quick Look File Preview](#2-quick-look-file-preview)
   - [3. SnapZones / Always on Top](#3-snapzones--always-on-top)
-  - [4. SmartLinks Contextual Helper](#4-smartlinks-contextual-helper)
+  - [4. Smart Selection (SmartLinks)](#4-smart-selection-smartlinks)
   - [5. Key Remap & Hotkey Automation](#5-key-remap--hotkey-automation)
+  - [6. Dynamic Island](#6-dynamic-island)
 - [Default Hotkeys Reference](#-default-hotkeys-reference)
 - [Download & Installation](#-download--installation)
   - [Windows Setup Installer](#windows-setup-installer)
@@ -90,14 +91,14 @@ Enjoy fast, macOS-style file previews in Windows Explorer and Desktop with zero 
 
 ### 3. SnapZones / Always on Top
 
-Keep any active window floating on top of all others with a customizable visual accent border.
+Keep any active window floating on top of all others with a single shortcut.
 
 - **Default Shortcut**: `Win + Ctrl + T`.
-- **Dynamic Accent Border**: A colored border securely tracks and wraps around the pinned window as you move or resize it.
+- **Pin Notifications**: Displays a clean notification in the Dynamic Island (or a system toast if the Island is disabled) when pinning or unpinning a window.
 - **Auditory Feedback**: Subtle sound cues when toggling pin status.
 - **Exclusion Safeguard**: Automatically protects system windows (`explorer.exe`, `SearchHost`, Taskbar) from accidental pinning.
 
-### 4. SmartLinks Contextual Helper
+### 4. Smart Selection (SmartLinks)
 
 Floating helper analyzing recognized text or clipboard content for actionable information.
 
@@ -110,7 +111,20 @@ Floating helper analyzing recognized text or clipboard content for actionable in
 Low-level keyboard hook (`WH_KEYBOARD_LL`) providing system-wide key remapping and hotkey workflows.
 
 - **Flexible Rules**: Remap keys, map key combinations to macros, and handle non-standard layouts.
+- **Layout Switch Indicator**: Routes input language switch notifications into the Dynamic Island when enabled (falls back to the compact OSD otherwise).
 - **Emergency Escape (`Ctrl + Shift + Esc` held for 1.5s)**: Instantly halts active remapping in the event of accidental key locks or recursion.
+
+### 6. Dynamic Island
+
+A floating glass capsule at the top of the screen inspired by **WinOrbit**, powered by spring physics (`IslandSprings`):
+
+- **Compact Pill**: Displays the active track (with artwork and `⏮ / ▶ / ⏭` controls) or running timer, with smooth switching between them via mouse wheel or `‹ / ›` arrows. Clicking the pill opens the matching tab.
+- **Music Tab**: Album artwork (clicking artwork brings the music player window to the foreground), adaptive gradient background tinted by album cover colors, seekable timeline, and Windows SMTC playback controls.
+- **Timer Tab**:
+  - **Standard Timer**: Phone-style `Hours : Minutes : Seconds` drum pickers (mouse wheel, precision touchpad, or vertical drag) with a centered Play button and completion notification.
+  - **Pomodoro (🍅)**: Focus / short break / long break 4-session cycles with `25/5`, `45/15`, and `50/10` presets.
+- **Files Tab (Shelf)**: Automatically opens on drag-and-drop so files, links, and text snippets can be staged and dragged out to any window.
+- **Unified App Notifications**: Intercepts app notifications for screenshots, OCR, language switching, window pinning, touchpad sensitivity, and NextSession countdowns.
 
 ---
 
