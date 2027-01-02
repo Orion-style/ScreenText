@@ -1392,6 +1392,12 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
                 _pomoShortBreakMinutes = 10;
                 _pomoLongBreakMinutes = 20;
             }
+            else if (focusMin == 45)
+            {
+                _pomoFocusMinutes = 45;
+                _pomoShortBreakMinutes = 15;
+                _pomoLongBreakMinutes = 25;
+            }
             else
             {
                 _pomoFocusMinutes = 25;
@@ -1510,16 +1516,6 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
     private void UpdatePomodoroVisuals()
     {
-        TxtPomoPhase.Text = _pomoPhase switch
-        {
-            PomoPhase.ShortBreak => $"Короткий перерыв · {_pomoCycleIndex}/4",
-            PomoPhase.LongBreak => "Длинный перерыв",
-            _ => $"Фокус · {_pomoCycleIndex}/4"
-        };
-        TxtPomoPhase.Foreground = _pomoPhase == PomoPhase.Focus
-            ? new SolidColorBrush(Color.FromRgb(252, 165, 165))
-            : new SolidColorBrush(Color.FromRgb(110, 231, 183));
-
         var t = _pomoRemaining;
         TxtPomoDisplay.Text = $"{(int)t.TotalMinutes:D2}:{t.Seconds:D2}";
         TxtPomoPlayIcon.Text = _isPomoRunning ? "\uE769" : "\uE768";
@@ -1538,9 +1534,9 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             dots[i].Fill = idx < _pomoCycleIndex ? doneDot : idx == _pomoCycleIndex ? activeDot : idleDot;
         }
 
-        bool is25 = _pomoFocusMinutes == 25;
-        BtnPomoPreset25.Background = new SolidColorBrush(is25 ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(24, 255, 255, 255));
-        BtnPomoPreset50.Background = new SolidColorBrush(!is25 ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(24, 255, 255, 255));
+        BtnPomoPreset25.Background = new SolidColorBrush(_pomoFocusMinutes == 25 ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(24, 255, 255, 255));
+        BtnPomoPreset45.Background = new SolidColorBrush(_pomoFocusMinutes == 45 ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(24, 255, 255, 255));
+        BtnPomoPreset50.Background = new SolidColorBrush(_pomoFocusMinutes == 50 ? Color.FromArgb(56, 255, 255, 255) : Color.FromArgb(24, 255, 255, 255));
 
         if (_currentMode == IslandVisualMode.CompactIdle)
         {
