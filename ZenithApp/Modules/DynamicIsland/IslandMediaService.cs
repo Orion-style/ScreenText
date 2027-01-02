@@ -16,6 +16,10 @@ public sealed class IslandMediaState
     public string Artist { get; init; } = string.Empty;
     public string AppName { get; init; } = string.Empty;
     public ImageSource? Thumbnail { get; init; }
+    public TimeSpan Position { get; init; }
+    public TimeSpan Duration { get; init; }
+    public DateTimeOffset PositionUpdatedAt { get; init; }
+    public bool CanSeek { get; init; }
 }
 
 public sealed class IslandMediaService : IDisposable
@@ -138,6 +142,22 @@ public sealed class IslandMediaService : IDisposable
         }
     }
 
+    public async Task SeekAsync(TimeSpan position)
+    {
+        var session = _currentSession ?? _sessionManager?.GetCurrentSession();
+        if (session == null) return;
+
+        try
+        {
+            await session.TryChangePlaybackPositionAsync(Math.Max(0, position.Ticks));
+            await RefreshMediaStateAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning($"[DynamicIsland] Seek failed: {ex.Message}");
+        }
+    }
+
     private void OnCurrentSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
     {
         if (!_started || _disposed) return;
@@ -176,6 +196,7 @@ public sealed class IslandMediaService : IDisposable
                 {
                     session.MediaPropertiesChanged += OnMediaPropertiesChanged;
                     session.PlaybackInfoChanged += OnPlaybackInfoChanged;
+                    session.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
                 }
                 catch
                 {
@@ -250,6 +271,7 @@ public sealed class IslandMediaService : IDisposable
             {
                 session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
                 session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
+                session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
             }
             catch
             {
@@ -278,6 +300,15 @@ public sealed class IslandMediaService : IDisposable
         _ = RefreshMediaStateAsync();
     }
 
+    private void OnTimelinePropertiesChanged(GlobalSystemMediaTransportControlsSession sender, TimelinePropertiesChangedEventArgs args)
+    {
+        if (!_started || _disposed) return;
+        if (ReferenceEquals(sender, _currentSession))
+        {
+            _ = RefreshMediaStateAsync();
+        }
+    }
+
     private async Task RefreshMediaStateAsync()
     {
         var version = Interlocked.Increment(ref _refreshVersion);
@@ -292,6 +323,8 @@ public sealed class IslandMediaService : IDisposable
         {
             var playback = session.GetPlaybackInfo();
             var isPlaying = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            var canSeek = playback?.Controls?.IsPlaybackPositionEnabled ?? false;
+            var timeline = session.GetTimelineProperties();
             var props = await session.TryGetMediaPropertiesAsync();
 
             if (version != Volatile.Read(ref _refreshVersion) || !_started || _disposed)
@@ -319,6 +352,17 @@ public sealed class IslandMediaService : IDisposable
                 return;
             }
 
+            var start = timeline?.StartTime ?? TimeSpan.Zero;
+            var end = timeline?.EndTime ?? TimeSpan.Zero;
+            var duration = end > start ? end - start : TimeSpan.Zero;
+            var rawPos = timeline?.Position ?? TimeSpan.Zero;
+            var position = rawPos > start ? rawPos - start : TimeSpan.Zero;
+            if (duration > TimeSpan.Zero && position > duration)
+            {
+                position = duration;
+            }
+            var updatedAt = timeline?.LastUpdatedTime is { Year: >= 2000 } ts ? ts : DateTimeOffset.UtcNow;
+
             UpdateState(new IslandMediaState
             {
                 HasSession = true,
@@ -326,7 +370,11 @@ public sealed class IslandMediaService : IDisposable
                 Title = string.IsNullOrWhiteSpace(title) ? "Без названия" : title,
                 Artist = artist,
                 AppName = FormatSourceAppName(session.SourceAppUserModelId),
-                Thumbnail = thumb
+                Thumbnail = thumb,
+                Position = position,
+                Duration = duration,
+                PositionUpdatedAt = updatedAt,
+                CanSeek = canSeek && duration > TimeSpan.Zero
             });
         }
         catch

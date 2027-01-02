@@ -27,6 +27,13 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         ExpandedDrawer
     }
 
+    private enum IslandTab
+    {
+        Media,
+        Timer,
+        Files
+    }
+
     private const double CanvasWidth = 480.0;
     private const double CanvasHeight = 520.0;
     private const double PopupCardWidth = 416.0;
@@ -134,11 +141,14 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private readonly DispatcherTimer _dragLeaveDebounceTimer;
     private readonly DispatcherTimer _countdownTimer;
     private readonly DispatcherTimer _fullscreenCheckTimer;
+    private readonly DispatcherTimer _mediaTickTimer;
+    private readonly DispatcherTimer _userTimer;
 
     private DynamicIslandSettings _settings = new();
     private IslandMediaState _mediaState = IslandMediaState.Empty;
     private IslandVisualMode _currentMode = IslandVisualMode.CompactIdle;
     private IslandVisualMode _modeBeforeDrag = IslandVisualMode.CompactIdle;
+    private IslandTab _activeTab = IslandTab.Media;
 
     private bool _isClosing;
     private bool _isPointerInside;
@@ -146,6 +156,14 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private bool _isDraggingOut;
     private bool _isDrawerPinned;
     private bool _isHiddenByFullscreen;
+    private bool _isSeekDragging;
+    private bool _updatingSeekSlider;
+
+    // Built-in quick timer state
+    private TimeSpan _userTimerDuration = TimeSpan.FromMinutes(5);
+    private TimeSpan _userTimerRemaining = TimeSpan.FromMinutes(5);
+    private DateTime _userTimerEndUtc;
+    private bool _isUserTimerRunning;
 
     // Active notification state
     private bool _hasActiveNotification;
@@ -194,6 +212,15 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
         _fullscreenCheckTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _fullscreenCheckTimer.Tick += OnFullscreenCheckTick;
+
+        _mediaTickTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _mediaTickTimer.Tick += (_, _) => UpdateMediaTimelineVisuals();
+
+        _userTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+        _userTimer.Tick += OnUserTimerTick;
+
+        UpdateTabVisuals();
+        UpdateUserTimerVisuals();
 
         Loaded += (_, _) =>
         {
@@ -405,6 +432,14 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         {
             if (_isClosing) return;
             EnsureVisibleOverFullscreen();
+            if (!_mediaState.HasSession && _shelfService.Count > 0)
+            {
+                SelectTab(IslandTab.Files, animate: false);
+            }
+            else if (_mediaState.HasSession)
+            {
+                SelectTab(IslandTab.Media, animate: false);
+            }
             _isDrawerPinned = true;
             _autoCollapseTimer.Stop();
             TransitionToBestIdleOrActiveMode();
@@ -423,6 +458,8 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
             _dragLeaveDebounceTimer.Stop();
             _countdownTimer.Stop();
             _fullscreenCheckTimer.Stop();
+            _mediaTickTimer.Stop();
+            _userTimer.Stop();
             FinishActiveCountdown(NextSessionCountdownOutcome.Cancelled);
 
             IslandSprings.StopAllFor(PillContainer);
@@ -513,6 +550,17 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
         if (isPopup)
         {
+            if (mode == IslandVisualMode.ExpandedDrawer)
+            {
+                UpdateTabVisuals();
+                UpdateMediaTimelineVisuals();
+                UpdateMediaTickTimer();
+            }
+            else
+            {
+                _mediaTickTimer.Stop();
+            }
+
             IslandSprings.Scale(PillScale, 1.0, 0.34, 0.8);
             IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.40, 0.78);
             IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.40, 0.78);
@@ -536,6 +584,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
         }
         else
         {
+            _mediaTickTimer.Stop();
             double closeDampW = IslandSprings.Within(0.84, PillContainer.Width - targetWidth, targetWidth / 5.0);
             double closeDampH = IslandSprings.Within(0.86, PillContainer.Height - targetHeight, targetHeight / 4.0);
 
@@ -668,15 +717,299 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     private void UpdateMediaVisuals()
     {
         bool showMedia = _settings.ShowMediaControls && _mediaState.HasSession;
-        MediaCard.Visibility = showMedia ? Visibility.Visible : Visibility.Collapsed;
-        if (!showMedia) return;
+        MediaEmptyBox.Visibility = showMedia ? Visibility.Collapsed : Visibility.Visible;
+        MediaBodyBox.Visibility = showMedia ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!showMedia)
+        {
+            _mediaTickTimer.Stop();
+            IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.35, IslandSprings.Smooth);
+            return;
+        }
 
         TxtMediaTitle.Text = _mediaState.Title;
         TxtMediaArtist.Text = string.IsNullOrWhiteSpace(_mediaState.Artist)
             ? _mediaState.AppName
             : _mediaState.Artist;
+        if (!string.IsNullOrWhiteSpace(_mediaState.AppName))
+        {
+            TxtMediaSource.Text = _mediaState.AppName.ToUpperInvariant();
+            TxtMediaSource.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            TxtMediaSource.Visibility = Visibility.Collapsed;
+        }
+
         TxtMediaPlayPauseIcon.Text = _mediaState.IsPlaying ? "⏸" : "▶";
         ImgMediaThumb.Source = _mediaState.Thumbnail;
+
+        UpdateArtWash(_mediaState.Thumbnail);
+        UpdateMediaTimelineVisuals();
+        UpdateMediaTickTimer();
+    }
+
+    private void UpdateMediaTickTimer()
+    {
+        if (_currentMode == IslandVisualMode.ExpandedDrawer &&
+            _activeTab == IslandTab.Media &&
+            _settings.ShowMediaControls &&
+            _mediaState.HasSession &&
+            _mediaState.IsPlaying &&
+            _mediaState.Duration > TimeSpan.Zero)
+        {
+            if (!_mediaTickTimer.IsEnabled) _mediaTickTimer.Start();
+        }
+        else
+        {
+            _mediaTickTimer.Stop();
+        }
+    }
+
+    private void UpdateMediaTimelineVisuals()
+    {
+        var duration = _mediaState.Duration;
+        bool hasTimeline = duration > TimeSpan.Zero;
+        MediaTimelineRow.Visibility = hasTimeline ? Visibility.Visible : Visibility.Collapsed;
+        BtnMediaSkipBack.Visibility = hasTimeline && _mediaState.CanSeek ? Visibility.Visible : Visibility.Collapsed;
+        BtnMediaSkipForward.Visibility = hasTimeline && _mediaState.CanSeek ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!hasTimeline) return;
+
+        var pos = ComputeCurrentMediaPosition();
+        if (!_isSeekDragging)
+        {
+            _updatingSeekSlider = true;
+            MediaSeekSlider.Value = Math.Clamp(pos.TotalSeconds / duration.TotalSeconds, 0.0, 1.0);
+            _updatingSeekSlider = false;
+            TxtMediaPos.Text = FormatClock(pos);
+        }
+
+        MediaSeekSlider.IsEnabled = _mediaState.CanSeek;
+        TxtMediaDur.Text = FormatClock(duration);
+    }
+
+    private TimeSpan ComputeCurrentMediaPosition()
+    {
+        var pos = _mediaState.Position;
+        if (_mediaState.IsPlaying)
+        {
+            var elapsed = DateTimeOffset.UtcNow - _mediaState.PositionUpdatedAt;
+            if (elapsed > TimeSpan.Zero && elapsed < TimeSpan.FromMinutes(10))
+            {
+                pos += elapsed;
+            }
+        }
+        if (_mediaState.Duration > TimeSpan.Zero && pos > _mediaState.Duration)
+        {
+            pos = _mediaState.Duration;
+        }
+        return pos < TimeSpan.Zero ? TimeSpan.Zero : pos;
+    }
+
+    private static string FormatClock(TimeSpan ts)
+    {
+        if (ts.TotalHours >= 1)
+        {
+            return $"{(int)ts.TotalHours}:{ts.Minutes:D2}:{ts.Seconds:D2}";
+        }
+        return $"{ts.Minutes}:{ts.Seconds:D2}";
+    }
+
+    private void UpdateArtWash(ImageSource? source)
+    {
+        if (source is not System.Windows.Media.Imaging.BitmapSource bmp)
+        {
+            IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.35, IslandSprings.Smooth);
+            return;
+        }
+
+        try
+        {
+            var scaled = new System.Windows.Media.Imaging.TransformedBitmap(
+                bmp,
+                new ScaleTransform(8.0 / Math.Max(1, bmp.PixelWidth), 8.0 / Math.Max(1, bmp.PixelHeight)));
+            var stride = 8 * 4;
+            var pixels = new byte[8 * stride];
+            var formatted = new System.Windows.Media.Imaging.FormatConvertedBitmap(scaled, PixelFormats.Bgra32, null, 0);
+            formatted.CopyPixels(pixels, stride, 0);
+
+            long rSum = 0, gSum = 0, bSum = 0;
+            int count = 0;
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                byte b = pixels[i];
+                byte g = pixels[i + 1];
+                byte r = pixels[i + 2];
+                if (r + g + b < 45) continue;
+                rSum += r;
+                gSum += g;
+                bSum += b;
+                count++;
+            }
+
+            if (count == 0)
+            {
+                IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.35, IslandSprings.Smooth);
+                return;
+            }
+
+            var avg = Color.FromRgb((byte)(rSum / count), (byte)(gSum / count), (byte)(bSum / count));
+            var washBrush = new LinearGradientBrush(
+                Color.FromArgb(95, avg.R, avg.G, avg.B),
+                Color.FromArgb(12, avg.R, avg.G, avg.B),
+                new Point(0, 0),
+                new Point(1, 1));
+            ArtWashOverlay.Background = washBrush;
+            IslandSprings.To(ArtWashOverlay, OpacityProperty, 1.0, 0.45, IslandSprings.Smooth);
+        }
+        catch
+        {
+            IslandSprings.To(ArtWashOverlay, OpacityProperty, 0.0, 0.35, IslandSprings.Smooth);
+        }
+    }
+
+    private void SelectTab(IslandTab tab, bool animate = true)
+    {
+        if (_activeTab == tab && animate)
+        {
+            UpdateTabVisuals();
+            return;
+        }
+
+        _activeTab = tab;
+        UpdateTabVisuals();
+        UpdateMediaTickTimer();
+
+        if (_currentMode == IslandVisualMode.ExpandedDrawer && animate)
+        {
+            FrameworkElement view = tab switch
+            {
+                IslandTab.Media => TabMedia,
+                IslandTab.Timer => TabTimer,
+                _ => TabFiles
+            };
+            AnimateContentIn(view, 160);
+
+            var (targetWidth, targetHeight, targetRadius) = MeasureTargetPillSize(IslandVisualMode.ExpandedDrawer);
+            IslandSprings.To(PillContainer, WidthProperty, targetWidth, 0.36, 0.80);
+            IslandSprings.To(PillContainer, HeightProperty, targetHeight, 0.36, 0.80);
+            IslandSprings.To(this, PillRadiusProperty, targetRadius, 0.36, 0.80);
+        }
+    }
+
+    private void UpdateTabVisuals()
+    {
+        TabMedia.Visibility = _activeTab == IslandTab.Media ? Visibility.Visible : Visibility.Collapsed;
+        TabTimer.Visibility = _activeTab == IslandTab.Timer ? Visibility.Visible : Visibility.Collapsed;
+        TabFiles.Visibility = _activeTab == IslandTab.Files ? Visibility.Visible : Visibility.Collapsed;
+
+        StyleTabButton(BtnTabMedia, _activeTab == IslandTab.Media);
+        StyleTabButton(BtnTabTimer, _activeTab == IslandTab.Timer);
+        StyleTabButton(BtnTabFiles, _activeTab == IslandTab.Files);
+    }
+
+    private static void StyleTabButton(Button button, bool active)
+    {
+        button.Background = active ? new SolidColorBrush(Color.FromArgb(46, 255, 255, 255)) : Brushes.Transparent;
+        button.Foreground = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(156, 163, 175));
+        button.FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
+    }
+
+    private void OnTabMediaClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        SelectTab(IslandTab.Media);
+    }
+
+    private void OnTabTimerClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        SelectTab(IslandTab.Timer);
+    }
+
+    private void OnTabFilesClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        SelectTab(IslandTab.Files);
+    }
+
+    private void OnTimerPresetClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button btn && int.TryParse(btn.Tag?.ToString(), out int minutes) && minutes > 0)
+        {
+            _isUserTimerRunning = false;
+            _userTimer.Stop();
+            _userTimerDuration = TimeSpan.FromMinutes(minutes);
+            _userTimerRemaining = _userTimerDuration;
+            UpdateUserTimerVisuals();
+        }
+    }
+
+    private void OnUserTimerToggleClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (_isUserTimerRunning)
+        {
+            _userTimerRemaining = _userTimerEndUtc - DateTime.UtcNow;
+            if (_userTimerRemaining < TimeSpan.Zero) _userTimerRemaining = TimeSpan.Zero;
+            _isUserTimerRunning = false;
+            _userTimer.Stop();
+        }
+        else
+        {
+            if (_userTimerRemaining <= TimeSpan.Zero)
+            {
+                _userTimerRemaining = _userTimerDuration;
+            }
+            _userTimerEndUtc = DateTime.UtcNow.Add(_userTimerRemaining);
+            _isUserTimerRunning = true;
+            _userTimer.Start();
+        }
+        UpdateUserTimerVisuals();
+    }
+
+    private void OnUserTimerResetClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _isUserTimerRunning = false;
+        _userTimer.Stop();
+        _userTimerRemaining = _userTimerDuration;
+        UpdateUserTimerVisuals();
+    }
+
+    private void OnUserTimerTick(object? sender, EventArgs e)
+    {
+        if (!_isUserTimerRunning)
+        {
+            _userTimer.Stop();
+            return;
+        }
+
+        var remaining = _userTimerEndUtc - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            _isUserTimerRunning = false;
+            _userTimer.Stop();
+            _userTimerRemaining = TimeSpan.Zero;
+            UpdateUserTimerVisuals();
+            ShowNotification("Время вышло!", "Таймер", ToastNotificationType.Success, 6);
+            return;
+        }
+
+        _userTimerRemaining = remaining;
+        UpdateUserTimerVisuals();
+    }
+
+    private void UpdateUserTimerVisuals()
+    {
+        var display = _userTimerRemaining;
+        TxtUserTimerDisplay.Text = display.TotalHours >= 1
+            ? $"{(int)display.TotalHours:D2}:{display.Minutes:D2}:{display.Seconds:D2}"
+            : $"{display.Minutes:D2}:{display.Seconds:D2}";
+        TxtUserTimerStatus.Text = _isUserTimerRunning ? "Идёт отсчёт..." : "Быстрый таймер";
+        BtnUserTimerToggle.Content = _isUserTimerRunning ? "Пауза" : "Старт";
     }
 
     #region Notification & Countdown Timers
@@ -1082,6 +1415,7 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
 
         if (added)
         {
+            _activeTab = IslandTab.Files;
             _isDrawerPinned = true;
             if (!_isPointerInside)
             {
@@ -1267,6 +1601,46 @@ public partial class DynamicIslandWindow : Window, IDynamicIslandHost
     {
         e.Handled = true;
         await _mediaService.NextTrackAsync();
+    }
+
+    private async void OnMediaSkipBackClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        var pos = ComputeCurrentMediaPosition() - TimeSpan.FromSeconds(10);
+        await _mediaService.SeekAsync(pos < TimeSpan.Zero ? TimeSpan.Zero : pos);
+    }
+
+    private async void OnMediaSkipForwardClicked(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        var pos = ComputeCurrentMediaPosition() + TimeSpan.FromSeconds(10);
+        if (_mediaState.Duration > TimeSpan.Zero && pos > _mediaState.Duration)
+        {
+            pos = _mediaState.Duration;
+        }
+        await _mediaService.SeekAsync(pos);
+    }
+
+    private void OnMediaSeekDragStarted(object sender, System.Windows.Controls.Primitives.DragStartedEventArgs e)
+    {
+        _isSeekDragging = true;
+    }
+
+    private async void OnMediaSeekDragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+    {
+        _isSeekDragging = false;
+        if (_mediaState.Duration > TimeSpan.Zero)
+        {
+            var target = TimeSpan.FromSeconds(_mediaState.Duration.TotalSeconds * MediaSeekSlider.Value);
+            await _mediaService.SeekAsync(target);
+        }
+    }
+
+    private void OnMediaSeekValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_updatingSeekSlider || _mediaState.Duration <= TimeSpan.Zero) return;
+        var target = TimeSpan.FromSeconds(_mediaState.Duration.TotalSeconds * e.NewValue);
+        TxtMediaPos.Text = FormatClock(target);
     }
 
     #endregion
